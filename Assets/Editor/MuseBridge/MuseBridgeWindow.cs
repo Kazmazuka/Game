@@ -78,8 +78,11 @@ namespace MuseBridge
 
         class Job
         {
-            public BridgeRequest req;
-            public BridgeResponse resp;
+            public string body;
+            public string remoteIp;
+            public int statusCode = 200;
+            public string responseJson = "";
+            public string logLine = "";
             public ManualResetEvent done = new ManualResetEvent(false);
         }
 
@@ -206,6 +209,9 @@ namespace MuseBridge
 
         static void HandleClient(TcpClient client)
         {
+            // Background thread: socket I/O only. All Unity APIs (JsonUtility,
+            // EditorPrefs, scene access) run on the Editor main thread via
+            // PumpQueue; calling them here throws and drops the connection.
             string remoteIp = "";
             try
             {
@@ -215,40 +221,14 @@ namespace MuseBridge
                 using (var stream = client.GetStream())
                 {
                     string body = ReadHttpBody(stream);
-                    BridgeResponse resp;
-                    int statusCode = 200;
-
-                    if (AllowedIp.Length == 0 || AllowedIp != remoteIp)
+                    var job = new Job { body = body, remoteIp = remoteIp };
+                    queue.Enqueue(job);
+                    if (!job.done.WaitOne(30000))
                     {
-                        PendingIp = remoteIp;
-                        LastLog = "Connection pending approval from " + remoteIp;
-                        MuseBridgeWindow.RepaintIfOpen();
-                        resp = new BridgeResponse
-                        {
-                            ok = false,
-                            message = "pending_approval: click Accept in Window > Muse Bridge",
-                            data = remoteIp
-                        };
-                        statusCode = 403;
+                        job.statusCode = 504;
+                        job.responseJson = "{\"ok\":false,\"message\":\"timeout waiting for Editor main thread\",\"data\":\"\"}";
                     }
-                    else
-                    {
-                        BridgeRequest req = null;
-                        try { req = JsonUtility.FromJson<BridgeRequest>(body); }
-                        catch (Exception e) { resp = Fail("bad json: " + e.Message); WriteResponse(stream, 400, resp); return; }
-                        if (req == null || string.IsNullOrEmpty(req.command))
-                        {
-                            WriteResponse(stream, 400, Fail("empty command"));
-                            return;
-                        }
-                        var job = new Job { req = req };
-                        queue.Enqueue(job);
-                        if (!job.done.WaitOne(30000))
-                            resp = Fail("timeout waiting for Editor main thread (is Unity busy / modal dialog open?)");
-                        else
-                            resp = job.resp;
-                    }
-                    WriteResponse(stream, statusCode, resp);
+                    WriteResponseRaw(stream, job.statusCode, job.responseJson);
                 }
             }
             catch (Exception e)
@@ -305,9 +285,8 @@ namespace MuseBridge
             return -1;
         }
 
-        static void WriteResponse(NetworkStream stream, int statusCode, BridgeResponse resp)
+        static void WriteResponseRaw(NetworkStream stream, int statusCode, string json)
         {
-            string json = JsonUtility.ToJson(resp);
             byte[] body = Encoding.UTF8.GetBytes(json);
             string header = "HTTP/1.1 " + statusCode + " OK\r\n" +
                             "Content-Type: application/json; charset=utf-8\r\n" +
@@ -324,9 +303,47 @@ namespace MuseBridge
             Job job;
             while (queue.TryDequeue(out job))
             {
-                try { job.resp = Execute(job.req); }
-                catch (Exception e) { job.resp = Fail(e.GetType().Name + ": " + e.Message); }
-                LastLog = job.req.command + " -> " + (job.resp.ok ? "ok" : "FAIL: " + job.resp.message);
+                try
+                {
+                    BridgeResponse resp;
+                    if (AllowedIp.Length == 0 || AllowedIp != job.remoteIp)
+                    {
+                        PendingIp = job.remoteIp;
+                        resp = new BridgeResponse
+                        {
+                            ok = false,
+                            message = "pending_approval: click Accept in Window > Muse Bridge",
+                            data = job.remoteIp
+                        };
+                        job.statusCode = 403;
+                        job.logLine = "Connection pending approval from " + job.remoteIp;
+                    }
+                    else
+                    {
+                        BridgeRequest req = null;
+                        try { req = JsonUtility.FromJson<BridgeRequest>(job.body); }
+                        catch (Exception e) { resp = Fail("bad json: " + e.Message); job.statusCode = 400; job.responseJson = JsonUtility.ToJson(resp); job.logLine = resp.message; LastLog = job.logLine; job.done.Set(); continue; }
+                        if (req == null || string.IsNullOrEmpty(req.command))
+                        {
+                            resp = Fail("empty command");
+                            job.statusCode = 400;
+                        }
+                        else
+                        {
+                            resp = Execute(req);
+                        }
+                        job.logLine = (req != null ? req.command : "?") + " -> " +
+                            (resp.ok ? "ok" : "FAIL: " + resp.message);
+                    }
+                    job.responseJson = JsonUtility.ToJson(resp);
+                }
+                catch (Exception e)
+                {
+                    job.statusCode = 500;
+                    job.responseJson = JsonUtility.ToJson(Fail(e.GetType().Name + ": " + e.Message));
+                    job.logLine = "error: " + e.Message;
+                }
+                LastLog = job.logLine;
                 job.done.Set();
                 MuseBridgeWindow.RepaintIfOpen();
             }
