@@ -101,9 +101,19 @@ namespace KazGame.Core
                 int rowInTile = (by * brickH) % tileH;
                 for (int bx = 0; bx < w / brickW; bx++)
                 {
-                    Color32[] src = tiles[rng.Next(tiles.Length)];
-                    int srcBx = rng.Next(tileW / brickW);
-                    bool flipX = rng.Next(2) == 0;
+                    Color32[] src;
+                    int srcBx;
+                    // 穴あき（欠けた）レンガは頻度を下げる: 選んだら7割で選び直す
+                    for (int attempt = 0; ; attempt++)
+                    {
+                        src = tiles[rng.Next(tiles.Length)];
+                        srcBx = rng.Next(tileW / brickW);
+                        if (attempt >= 3 || !IsHoleBrick(src, tileW, srcBx * brickW, rowInTile, brickW, brickH) || rng.Next(10) < 3)
+                        {
+                            break;
+                        }
+                    }
+                    bool flipX = false;
                     for (int y = 0; y < brickH; y++)
                     {
                         for (int x = 0; x < brickW; x++)
@@ -122,6 +132,19 @@ namespace KazGame.Core
             texture.wrapMode = TextureWrapMode.Repeat;
             texture.Apply(false, false);
             return texture;
+        }
+
+        private static bool IsHoleBrick(Color32[] pixels, int tileW, int startX, int startY, int brickW, int brickH)
+        {
+            int sum = 0;
+            for (int y = 0; y < brickH; y++)
+            {
+                for (int x = 0; x < brickW; x++)
+                {
+                    sum += pixels[(startY + y) * tileW + startX + x].r;
+                }
+            }
+            return sum / (brickW * brickH) < 70;
         }
 
         private static Texture2D Load(string base64)
