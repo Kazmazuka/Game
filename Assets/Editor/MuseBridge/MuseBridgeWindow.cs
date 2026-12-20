@@ -809,9 +809,18 @@ namespace MuseBridge
 
         public static void RepaintIfOpen()
         {
-            if (instance != null)
-                EditorApplication.delayCall += () => { if (instance != null) instance.Repaint(); };
+            // May be called from the bridge's background thread, where Unity
+            // APIs (EditorApplication.delayCall) throw. The window repaints
+            // itself via OnInspectorUpdate, so this is best-effort only.
+            try
+            {
+                if (instance != null)
+                    EditorApplication.delayCall += () => { if (instance != null) instance.Repaint(); };
+            }
+            catch { }
         }
+
+        void OnInspectorUpdate() { Repaint(); }
 
         void OnEnable() { instance = this; }
 
