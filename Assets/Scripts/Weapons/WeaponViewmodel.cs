@@ -342,7 +342,7 @@ namespace KazGame.Weapons
             if (cameraTransform == null) return;
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
-            go.transform.localPosition = new Vector3(0f, 0f, 0.6f);
+            go.transform.localPosition = new Vector3(0f, 0f, 0.8f);
             go.transform.localRotation = Quaternion.Euler(0f, 0f, -40f);
             go.AddComponent<SlashArc>();
         }
@@ -353,13 +353,13 @@ namespace KazGame.Weapons
             var mesh = new Mesh { name = "SlashStreak" };
             mesh.vertices = new[]
             {
-                new Vector3(-0.65f, -0.05f, 0f), new Vector3(0.65f, -0.05f, 0f),
-                new Vector3(-0.65f, 0.05f, 0f), new Vector3(0.65f, 0.05f, 0f)
+                new Vector3(-0.4f, -0.025f, 0f), new Vector3(0.4f, -0.025f, 0f),
+                new Vector3(-0.4f, 0.025f, 0f), new Vector3(0.4f, 0.025f, 0f)
             };
             mesh.colors = new[]
             {
-                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.9f),
-                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.9f)
+                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.45f),
+                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.45f)
             };
             mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
@@ -385,7 +385,7 @@ namespace KazGame.Weapons
             float scale = 0.85f + 0.2f * t;
             transform.localScale = new Vector3(scale, scale, 1f);
             transform.localRotation = Quaternion.Euler(0f, 0f, -40f);
-            transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(0.6f, 1.9f, t));
+            transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(0.8f, 2.2f, t));
             Color c = material.color;
             c.a = 1f - t;
             material.color = c;
