@@ -20,7 +20,7 @@ namespace KazGame.Weapons
         [Header("Mesh")]
         [Tooltip("空なら仮の剣テクスチャを生成して使う。差し替え時は Read/Write 有効のテクスチャを指定")]
         public Texture2D textureOverride;
-        [Min(0.001f)] public float pixelSize = 0.011f;
+        [Min(0.001f)] public float pixelSize = 0.0154f;
         [Min(0.001f)] public float thickness = 0.018f;
         [Tooltip("メッシュの原点（画像に対する 0～1）。手で握る位置に合わせる。振りの回転中心になる")]
         public Vector2 pivot = new Vector2(0.16f, 0.16f);
