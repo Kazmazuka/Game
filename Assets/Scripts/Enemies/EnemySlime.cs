@@ -165,6 +165,11 @@ namespace KazGame.Enemies
             swingSubscribed = true;
         }
 
+        private void OnDestroy()
+        {
+            WeaponViewmodel.SwingStarted -= OnPlayerSwing;
+        }
+
         private void Update()
         {
             TrySubscribeSwing();
