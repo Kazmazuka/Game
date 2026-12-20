@@ -73,7 +73,10 @@ namespace KazGame.Core
             return Load(Base64Pngs[2]);
         }
 
-        /// <summary>countX x countY タイル分を、3種をランダムに混ぜて合成したテクスチャ。</summary>
+        /// <summary>
+        /// countX x countY タイル分を、レンガ1個（8x4px）ごとに3種からランダム合成したテクスチャ。
+        /// 同じ段（行）同士で差し替えるので目地の位置は崩れず、ひび・欠けだけが不規則になる。
+        /// </summary>
         public static Texture2D CreateComposite(int countX, int countY, int seed)
         {
             var tiles = new Color32[Base64Pngs.Length][];
@@ -86,26 +89,28 @@ namespace KazGame.Core
                 Object.Destroy(t);
             }
 
+            const int brickW = 8;
+            const int brickH = 4;
             int w = tileW * countX;
             int h = tileH * countY;
             var dst = new Color32[w * h];
             var rng = new System.Random(seed);
-            int previous = -1;
-            for (int ty = 0; ty < countY; ty++)
+
+            for (int by = 0; by < h / brickH; by++)
             {
-                for (int tx = 0; tx < countX; tx++)
+                int rowInTile = (by * brickH) % tileH;
+                for (int bx = 0; bx < w / brickW; bx++)
                 {
-                    int pick;
-                    do { pick = rng.Next(tiles.Length); } while (pick == previous);
-                    previous = pick;
+                    Color32[] src = tiles[rng.Next(tiles.Length)];
+                    int srcBx = rng.Next(tileW / brickW);
                     bool flipX = rng.Next(2) == 0;
-                    Color32[] src = tiles[pick];
-                    for (int y = 0; y < tileH; y++)
+                    for (int y = 0; y < brickH; y++)
                     {
-                        for (int x = 0; x < tileW; x++)
+                        for (int x = 0; x < brickW; x++)
                         {
-                            int sx = flipX ? tileW - 1 - x : x;
-                            dst[(ty * tileH + y) * w + tx * tileW + x] = src[y * tileW + sx];
+                            int sx = srcBx * brickW + (flipX ? brickW - 1 - x : x);
+                            int sy = rowInTile + y;
+                            dst[(by * brickH + y) * w + bx * brickW + x] = src[sy * tileW + sx];
                         }
                     }
                 }
