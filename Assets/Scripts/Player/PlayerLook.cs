@@ -129,12 +129,11 @@ namespace KazGame.Player
             dipOffset = Mathf.Clamp(dipOffset, -landingDip * 1.6f, landingDip * 0.5f);
 
             // 歩行中だけ揺れを効かせる（出入りは滑らかに）
-            float targetBlend = speed > 0.3f ? Mathf.Clamp01(speed / 3f) : 0f;
+            float targetBlend = (grounded && speed > 0.3f) ? Mathf.Clamp01(speed / 3f) : 0f;
             bobBlend = Mathf.MoveTowards(bobBlend, targetBlend, dt * 3.5f);
 
-            if (speed > 0.01f)
+            if (grounded && speed > 0.01f)
             {
-                // 進んだ距離で位相を進めるので、速さが変わっても足運びと合う
                 bobPhase += (speed * dt / strideLength) * Mathf.PI * 2f;
             }
 

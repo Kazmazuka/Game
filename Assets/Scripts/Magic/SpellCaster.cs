@@ -17,17 +17,13 @@ namespace KazGame.Magic
         private float pendingTimer;
         private SpellDefinition pendingSpell;
 
+        private void Awake()
+        {
+            WeaponViewmodel.SwingStarted += OnSwingStarted;
+        }
+
         private void Update()
         {
-            if (viewmodel == null && Time.unscaledTime >= nextFindTime)
-            {
-                nextFindTime = Time.unscaledTime + 0.5f;
-                viewmodel = FindFirstObjectByType<WeaponViewmodel>();
-                if (viewmodel != null)
-                {
-                    WeaponViewmodel.SwingStarted += OnSwingStarted;
-                }
-            }
 
             if (pending)
             {
@@ -42,10 +38,7 @@ namespace KazGame.Magic
 
         private void OnDestroy()
         {
-            if (viewmodel != null)
-            {
-                WeaponViewmodel.SwingStarted -= OnSwingStarted;
-            }
+            WeaponViewmodel.SwingStarted -= OnSwingStarted;
         }
 
         private void OnSwingStarted()

@@ -221,7 +221,7 @@ namespace KazGame.Enemies
             Vector3 to = transform.position - player.position;
             to.y = 0f;
             if (to.magnitude > 3.2f) return;
-            Vector3 forward = player.forward;
+            Vector3 forward = Camera.main != null ? Camera.main.transform.forward : player.forward;
             forward.y = 0f;
             if (Vector3.Angle(forward, to) > 60f) return;
             TakeDamage(34f);

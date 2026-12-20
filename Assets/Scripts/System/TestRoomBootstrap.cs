@@ -122,7 +122,7 @@ namespace KazGame.Core
             floorRelief.transform.localPosition = new Vector3(-halfX, 0.02f, -halfZ);
             floorRelief.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             MeshFilter reliefFilter = floorRelief.AddComponent<MeshFilter>();
-            reliefFilter.mesh = ReliefTileMesh.Build(FloorTextureData.CreateReliefTexture(), halfX * 2f, halfZ * 2f, 0.05f, 0.01f, 2, 0.45f, true);
+            reliefFilter.mesh = ReliefTileMesh.Build(FloorTextureData.CreateReliefTexture(), halfX * 2f, halfZ * 2f, 0.12f, 0.01f, 3, 0.3f, true);
             floorRelief.AddComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("KazGame/PixelVertexColorLit") ?? Shader.Find("Universal Render Pipeline/Lit"));
 
             // 壁（四方）
