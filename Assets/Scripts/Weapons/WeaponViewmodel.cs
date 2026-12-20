@@ -31,7 +31,7 @@ namespace KazGame.Weapons
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
         public Vector3 restEuler = new Vector3(10f, -15f, 22f);
         [Tooltip("剣の長軸（柄から刃先）まわりの回転（度）。刃の平らな面の向き")]
-        public float bladeRoll = 75f;
+        public float bladeRoll = -75f;
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
