@@ -105,6 +105,10 @@ namespace KazGame.Weapons
             }
 
             instance = this;
+            if (Camera.main != null)
+            {
+                Camera.main.nearClipPlane = 0.01f;
+            }
             BuildVisual();
         }
 
