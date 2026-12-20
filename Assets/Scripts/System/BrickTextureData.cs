@@ -123,11 +123,12 @@ namespace KazGame.Core
                         srcBx = rng.Next(tileW / brickW);
                     }
                     bool flipX = false;
+                    int rowOffset = ((rowInTile / brickH) % 2 == 0) ? 4 : 0;
                     for (int y = 0; y < brickH; y++)
                     {
                         for (int x = 0; x < brickW; x++)
                         {
-                            int sx = srcBx * brickW + (flipX ? brickW - 1 - x : x);
+                            int sx = (srcBx * brickW + rowOffset + (flipX ? brickW - 1 - x : x)) % tileW;
                             int sy = rowInTile + y;
                             dst[(by * brickH + y) * w + bx * brickW + x] = src[sy * tileW + sx];
                         }
