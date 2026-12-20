@@ -134,11 +134,13 @@ namespace KazGame.Weapons
             }
 
             mesh = PixelExtrudeMesh.Build(source, pixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
+                if (mesh != null) mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
             if (mesh == null && generated == null)
             {
                 // textureOverride が使えなかった場合は仮テクスチャで作り直す
                 generated = SwordTextureData.Create();
                 mesh = PixelExtrudeMesh.Build(generated, pixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
+                if (mesh != null) mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
             }
 
             if (generated != null)
@@ -331,7 +333,7 @@ namespace KazGame.Weapons
     public class SlashArc : MonoBehaviour
     {
         private float age;
-        private const float Life = 0.22f;
+        private const float Life = 0.38f;
         private MeshRenderer meshRenderer;
         private Material material;
 

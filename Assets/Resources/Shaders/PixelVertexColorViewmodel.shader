@@ -18,6 +18,7 @@ Shader "KazGame/PixelVertexColorViewmodel"
             Cull Back
             ZWrite Off
             ZTest Always
+            Cull Off
 
             HLSLPROGRAM
             #pragma vertex vert

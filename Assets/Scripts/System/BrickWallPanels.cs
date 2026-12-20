@@ -156,6 +156,10 @@ namespace KazGame.Core
             panel.transform.SetParent(transform, false);
             panel.transform.SetPositionAndRotation(origin, Quaternion.Euler(0f, yaw, 0f));
 
+            BoxCollider panelCollider = panel.AddComponent<BoxCollider>();
+            panelCollider.center = new Vector3(length * 0.5f, wallHeight * 0.5f, -0.04f);
+            panelCollider.size = new Vector3(length, wallHeight, 0.08f);
+
             MeshFilter meshFilter = panel.AddComponent<MeshFilter>();
             MeshRenderer meshRenderer = panel.AddComponent<MeshRenderer>();
             meshFilter.sharedMesh = wallMesh;
