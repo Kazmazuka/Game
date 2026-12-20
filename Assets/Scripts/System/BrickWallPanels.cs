@@ -18,7 +18,7 @@ namespace KazGame.Core
 
         [Header("Tile")]
         [Tooltip("タイル1枚の目安サイズ（m）。壁の長さを割って四捨五入した整数回だけ繰り返す")]
-        [Min(0.25f)] public float tileWorldSize = 3f;
+        [Min(0.25f)] public float tileWorldSize = 5f;
         [Tooltip("溝の底から最も高い面までの高さ差（m）")]
         [Min(0f)] public float reliefDepth = 0.035f;
         [Tooltip("溝の底の、壁面からの浮き（m）")]
