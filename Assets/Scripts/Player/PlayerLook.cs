@@ -5,6 +5,7 @@ namespace KazGame.Player
 {
     /// <summary>
     /// マウス視点。左右(yaw)はこのGameObject自身、上下(pitch)は cameraTransform を回す。
+    /// 歩行時の画面揺れ（ヘッドボブ）と着地の沈み込みもここで付ける。
     /// </summary>
     public class PlayerLook : MonoBehaviour
     {
@@ -23,10 +24,36 @@ namespace KazGame.Player
         [Tooltip("ONの間は、カーソルがロックされているときだけ視点を動かす")]
         public bool requireCursorLock = true;
 
+        [Header("Head Bob")]
+        [Tooltip("歩行揺れの全体の強さ。1で標準、0で無効")]
+        [Range(0f, 2f)] public float bobStrength = 1f;
+        [Tooltip("1歩の長さ (m)。小さいほど細かく揺れる")]
+        [Min(0.1f)] public float strideLength = 0.75f;
+        [Tooltip("上下の揺れ幅 (m)")]
+        [Min(0f)] public float bobVertical = 0.035f;
+        [Tooltip("左右の揺れ幅 (m)")]
+        [Min(0f)] public float bobHorizontal = 0.022f;
+        [Tooltip("首の傾きの揺れ (度)")]
+        [Min(0f)] public float bobRoll = 0.45f;
+        [Tooltip("着地で沈む量 (m)")]
+        [Min(0f)] public float landingDip = 0.09f;
+
         // 旧 Input Manager の Mouse X/Y（sensitivity 0.1）と同等の感覚にするための係数。
         private const float MouseDeltaScale = 0.1f;
 
         private float pitch;
+        private PlayerController controller;
+        private float bobPhase;       // 歩行サイクルの位相 (rad)
+        private float bobBlend;       // 揺れの効き具合 0..1（滑らかに出入り）
+        private float dipOffset;      // 着地の沈み込み現在値 (m, 負)
+        private float dipVelocity;    // 沈み込みのバネ速度
+        private bool wasGrounded = true;
+        private float lastFallSpeed;
+
+        private void Awake()
+        {
+            controller = GetComponent<PlayerController>();
+        }
 
         private void Start()
         {
@@ -44,26 +71,71 @@ namespace KazGame.Player
                 return;
             }
 
-            if (requireCursorLock && Cursor.lockState != CursorLockMode.Locked)
+            float dt = Time.deltaTime;
+
+            if (!requireCursorLock || Cursor.lockState == CursorLockMode.Locked)
             {
-                return;
+                Mouse mouse = Mouse.current;
+                if (mouse != null)
+                {
+                    Vector2 delta = mouse.delta.ReadValue();
+                    float mouseX = delta.x * MouseDeltaScale * sensitivity;
+                    float mouseY = delta.y * MouseDeltaScale * sensitivity;
+
+                    transform.Rotate(0f, mouseX, 0f, Space.Self);
+
+                    pitch += invertY ? mouseY : -mouseY;
+                    pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+                }
             }
 
-            Mouse mouse = Mouse.current;
-            if (mouse == null)
+            UpdateHeadBob(dt);
+        }
+
+        private void UpdateHeadBob(float dt)
+        {
+            float speed = controller != null ? controller.HorizontalSpeed : 0f;
+            bool grounded = controller == null || controller.IsGrounded;
+
+            // 着地の検出: 落下速度に応じて沈み込む
+            if (controller != null)
             {
-                return;
+                float fallSpeed = -controller.Velocity.y;
+                if (!wasGrounded && grounded && lastFallSpeed > 2f)
+                {
+                    float impact = Mathf.Clamp01((lastFallSpeed - 2f) / 8f);
+                    dipVelocity -= landingDip * (2f + 6f * impact);
+                }
+                lastFallSpeed = fallSpeed;
+                wasGrounded = grounded;
             }
 
-            Vector2 delta = mouse.delta.ReadValue();
-            float mouseX = delta.x * MouseDeltaScale * sensitivity;
-            float mouseY = delta.y * MouseDeltaScale * sensitivity;
+            // 沈み込みのバネ（少し跳ねて戻る）
+            float spring = 90f;
+            float damping = 14f;
+            dipVelocity += (-spring * dipOffset - damping * dipVelocity) * dt;
+            dipOffset += dipVelocity * dt;
+            dipOffset = Mathf.Clamp(dipOffset, -landingDip * 1.6f, landingDip * 0.5f);
 
-            transform.Rotate(0f, mouseX, 0f, Space.Self);
+            // 歩行中だけ揺れを効かせる（出入りは滑らかに）
+            float targetBlend = (grounded && speed > 0.3f) ? Mathf.Clamp01(speed / 3f) : 0f;
+            bobBlend = Mathf.MoveTowards(bobBlend, targetBlend, dt * 3.5f);
 
-            pitch += invertY ? mouseY : -mouseY;
-            pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
-            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            if (grounded && speed > 0.01f)
+            {
+                // 進んだ距離で位相を進めるので、速さが変わっても足運びと合う
+                bobPhase += (speed * dt / strideLength) * Mathf.PI;
+            }
+
+            float strength = bobBlend * bobStrength;
+            // 上下は1歩ごとに2回、左右と傾きは1歩に1回
+            float bobY = Mathf.Sin(bobPhase * 2f) * bobVertical * strength;
+            float bobX = Mathf.Sin(bobPhase) * bobHorizontal * strength;
+            float roll = Mathf.Sin(bobPhase) * bobRoll * strength;
+            float bobPitch = Mathf.Sin(bobPhase * 2f + 0.6f) * 0.25f * strength;
+
+            cameraTransform.localPosition = new Vector3(bobX, eyeHeight + bobY + dipOffset, 0f);
+            cameraTransform.localRotation = Quaternion.Euler(pitch + bobPitch, 0f, roll);
         }
     }
 }

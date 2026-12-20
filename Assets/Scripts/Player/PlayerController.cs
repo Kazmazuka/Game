@@ -4,15 +4,14 @@ using UnityEngine.InputSystem;
 namespace KazGame.Player
 {
     /// <summary>
-    /// CharacterController を使った FPS 移動（WASD / Shiftダッシュ / ジャンプ / 重力）。
+    /// CharacterController を使った FPS 移動（WASD / ジャンプ / 重力）。ダッシュ操作は無し。
     /// 原点（pivot）は足元。カメラの回転は PlayerLook 側が担当する。
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
         [Header("Speed")]
-        [Min(0f)] public float walkSpeed = 5f;
-        [Min(0f)] public float dashSpeed = 9f;
+        [Min(0f)] public float walkSpeed = 5.8f;
         [Tooltip("地上での加減速 (m/s^2)")]
         [Min(0f)] public float groundAcceleration = 60f;
         [Tooltip("空中での加減速 (m/s^2)。小さいほど空中で曲がりにくい")]
@@ -32,7 +31,6 @@ namespace KazGame.Player
         [Min(0f)] public float groundStickSpeed = 2f;
 
         [Header("Input")]
-        public KeyCode dashKey = KeyCode.LeftShift;
         [Tooltip("ONの間は、カーソルがロックされているときだけ操作を受け付ける")]
         public bool requireCursorLock = true;
 
@@ -54,16 +52,19 @@ namespace KazGame.Player
         private float jumpBufferTimer;
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
-        private KeyCode resolvedDashKeyCode = KeyCode.None;
-        private Key resolvedDashKey = Key.None;
-        private bool dashKeyValid;
 
         public bool IsGrounded
         {
             get { return controller != null && controller.isGrounded; }
         }
 
-        public bool IsDashing { get; private set; }
+        public bool IsDashing { get { return false; } }
+
+        /// <summary>水平方向の現在速度 (m/s)。画面揺れ等の演出用。</summary>
+        public float HorizontalSpeed
+        {
+            get { return new Vector2(horizontalVelocity.x, horizontalVelocity.z).magnitude; }
+        }
 
         public Vector3 Velocity
         {
@@ -109,22 +110,6 @@ namespace KazGame.Player
             verticalVelocity = 0f;
         }
 
-        // dashKey (KeyCode) を新Input Systemの Key に名前一致で変換する。変更時のみ再解決。
-        private bool IsDashKeyPressed(Keyboard keyboard)
-        {
-            if (resolvedDashKeyCode != dashKey)
-            {
-                resolvedDashKeyCode = dashKey;
-                Key parsed;
-                dashKeyValid = System.Enum.TryParse(dashKey.ToString(), out parsed)
-                    && parsed != Key.None
-                    && System.Enum.IsDefined(typeof(Key), parsed);
-                resolvedDashKey = dashKeyValid ? parsed : Key.None;
-            }
-
-            return dashKeyValid && keyboard[resolvedDashKey].isPressed;
-        }
-
         private void Update()
         {
             float dt = Time.deltaTime;
@@ -133,7 +118,6 @@ namespace KazGame.Player
             jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - dt);
 
             Vector2 moveInput = Vector2.zero;
-            bool wantsDash = false;
             Keyboard keyboard = Keyboard.current;
             if (canControl && keyboard != null)
             {
@@ -144,7 +128,6 @@ namespace KazGame.Player
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) { moveY += 1f; }
                 if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) { moveY -= 1f; }
                 moveInput = Vector2.ClampMagnitude(new Vector2(moveX, moveY), 1f);
-                wantsDash = IsDashKeyPressed(keyboard);
                 if (keyboard.spaceKey.wasPressedThisFrame)
                 {
                     jumpBufferTimer = jumpBufferTime;
@@ -177,10 +160,9 @@ namespace KazGame.Player
 
             // --- 水平移動 ---
             Vector3 wishDirection = transform.right * moveInput.x + transform.forward * moveInput.y;
-            float targetSpeed = wantsDash ? dashSpeed : walkSpeed;
+            float targetSpeed = walkSpeed;
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, wishDirection * targetSpeed, acceleration * dt);
-            IsDashing = wantsDash && moveInput.sqrMagnitude > 0.01f;
 
             // --- 重力 ---
             verticalVelocity = Mathf.Max(verticalVelocity - gravity * dt, -maxFallSpeed);
