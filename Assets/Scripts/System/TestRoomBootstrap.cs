@@ -116,12 +116,13 @@ namespace KazGame.Core
 
             // 壁（四方）
             float wallSizeY = wallHeight + 1f;
+            float wallCenterY = (wallHeight - 1f) * 0.5f; // 下端 -1、上端 wallHeight
             float outerX = halfX * 2f + wallThickness * 2f;
             float outerZ = halfZ * 2f + wallThickness * 2f;
-            AddBlock("Wall_North", new Vector3(0f, -1f, halfZ + wallThickness * 0.5f), new Vector3(outerX, wallSizeY, wallThickness), wallColor);
-            AddBlock("Wall_South", new Vector3(0f, -1f, -halfZ - wallThickness * 0.5f), new Vector3(outerX, wallSizeY, wallThickness), wallColor);
-            AddBlock("Wall_East", new Vector3(halfX + wallThickness * 0.5f, -1f, 0f), new Vector3(wallThickness, wallSizeY, outerZ), wallColor);
-            AddBlock("Wall_West", new Vector3(-halfX - wallThickness * 0.5f, -1f, 0f), new Vector3(wallThickness, wallSizeY, outerZ), wallColor);
+            AddBlock("Wall_North", new Vector3(0f, wallCenterY, halfZ + wallThickness * 0.5f), new Vector3(outerX, wallSizeY, wallThickness), wallColor);
+            AddBlock("Wall_South", new Vector3(0f, wallCenterY, -halfZ - wallThickness * 0.5f), new Vector3(outerX, wallSizeY, wallThickness), wallColor);
+            AddBlock("Wall_East", new Vector3(halfX + wallThickness * 0.5f, wallCenterY, 0f), new Vector3(wallThickness, wallSizeY, outerZ), wallColor);
+            AddBlock("Wall_West", new Vector3(-halfX - wallThickness * 0.5f, wallCenterY, 0f), new Vector3(wallThickness, wallSizeY, outerZ), wallColor);
 
             // 目印の角柱
             float cornerX = halfX - 2f;

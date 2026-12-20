@@ -18,7 +18,7 @@ namespace KazGame.Core
 
         [Header("Tile")]
         [Tooltip("タイル1枚の目安サイズ（m）。壁の長さを割って四捨五入した整数回だけ繰り返す")]
-        [Min(0.25f)] public float tileWorldSize = 4f;
+        [Min(0.25f)] public float tileWorldSize = 3f;
         [Tooltip("溝の底から最も高い面までの高さ差（m）")]
         [Min(0f)] public float reliefDepth = 0.05f;
         [Tooltip("溝の底の、壁面からの浮き（m）")]
@@ -35,6 +35,7 @@ namespace KazGame.Core
         public float panelBottomY = 0f;
 
         private Mesh tileMesh;
+        private Texture2D sourceTexture;
         private Material material;
         private Texture2D fallbackTexture;
 
@@ -121,16 +122,9 @@ namespace KazGame.Core
                 return false;
             }
 
-            Texture2D texture = LoadTexture();
-            tileMesh = ReliefTileMesh.Build(texture, tileWorldSize, tileWorldSize, reliefDepth, baseHeight, heightLevels, grooveThreshold, true);
-            if (tileMesh == null && fallbackTexture == null)
-            {
-                fallbackTexture = BrickTextureData.Create();
-                tileMesh = ReliefTileMesh.Build(fallbackTexture, tileWorldSize, tileWorldSize, reliefDepth, baseHeight, heightLevels, grooveThreshold, true);
-            }
-
+            sourceTexture = LoadTexture();
             material = CreateMaterial();
-            if (tileMesh == null || material == null)
+            if (sourceTexture == null || material == null)
             {
                 Debug.LogWarning("BrickWallPanels: メッシュまたはマテリアルを作れませんでした。");
                 return false;
@@ -146,36 +140,51 @@ namespace KazGame.Core
 
         private void CreateWallPanel(string panelName, Vector3 origin, float yaw, float length, float wallHeight)
         {
-            // 繰り返し回数は整数。タイルの大きさを壁の長さにぴったり合わせる。
+            // 繰り返し回数は整数。壁全体を1枚の連続メッシュにして、タイル境界の継ぎ目を出さない。
             int countX = Mathf.Max(1, Mathf.RoundToInt(length / tileWorldSize));
             int countY = Mathf.Max(1, Mathf.RoundToInt(wallHeight / tileWorldSize));
-            float tileWidth = length / countX;
-            float tileHeight = wallHeight / countY;
-            Vector3 tileScale = new Vector3(tileWidth / tileWorldSize, tileHeight / tileWorldSize, 1f);
 
-            Transform panel = new GameObject(panelName).transform;
-            panel.SetParent(transform, false);
-            panel.SetPositionAndRotation(origin, Quaternion.Euler(0f, yaw, 0f));
-
-            for (int i = 0; i < countX; i++)
+            Texture2D tiled = MakeTiledTexture(sourceTexture, countX, countY);
+            Mesh wallMesh = ReliefTileMesh.Build(tiled, length, wallHeight, reliefDepth, baseHeight, heightLevels, grooveThreshold, true);
+            Destroy(tiled);
+            if (wallMesh == null)
             {
-                for (int j = 0; j < countY; j++)
-                {
-                    GameObject tile = new GameObject("Tile_" + i + "_" + j);
-                    tile.transform.SetParent(panel, false);
-                    tile.transform.localPosition = new Vector3(i * tileWidth, j * tileHeight, 0f);
-                    tile.transform.localScale = tileScale;
+                return;
+            }
 
-                    MeshFilter meshFilter = tile.AddComponent<MeshFilter>();
-                    MeshRenderer meshRenderer = tile.AddComponent<MeshRenderer>();
-                    meshFilter.sharedMesh = tileMesh;
-                    meshRenderer.sharedMaterial = material;
-                    meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    meshRenderer.receiveShadows = false;
-                    meshRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
-                    meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            GameObject panel = new GameObject(panelName);
+            panel.transform.SetParent(transform, false);
+            panel.transform.SetPositionAndRotation(origin, Quaternion.Euler(0f, yaw, 0f));
+
+            MeshFilter meshFilter = panel.AddComponent<MeshFilter>();
+            MeshRenderer meshRenderer = panel.AddComponent<MeshRenderer>();
+            meshFilter.sharedMesh = wallMesh;
+            meshRenderer.sharedMaterial = material;
+            meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            meshRenderer.receiveShadows = false;
+            meshRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private static Texture2D MakeTiledTexture(Texture2D source, int countX, int countY)
+        {
+            Color32[] src = source.GetPixels32();
+            int w = source.width;
+            int h = source.height;
+            var tiled = new Texture2D(w * countX, h * countY, TextureFormat.RGBA32, false);
+            var dst = new Color32[w * countX * h * countY];
+            for (int y = 0; y < h * countY; y++)
+            {
+                for (int x = 0; x < w * countX; x++)
+                {
+                    dst[y * w * countX + x] = src[(y % h) * w + (x % w)];
                 }
             }
+            tiled.SetPixels32(dst);
+            tiled.filterMode = FilterMode.Point;
+            tiled.wrapMode = TextureWrapMode.Repeat;
+            tiled.Apply(false, false);
+            return tiled;
         }
 
         private Texture2D LoadTexture()
