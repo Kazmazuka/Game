@@ -119,8 +119,8 @@ namespace KazGame.Core
             // 床の凸凹（目地が溝になる）
             GameObject floorRelief = new GameObject("FloorRelief");
             floorRelief.transform.SetParent(roomRoot, false);
-            floorRelief.transform.localPosition = new Vector3(-halfX, 0.01f, halfZ);
-            floorRelief.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            floorRelief.transform.localPosition = new Vector3(-halfX, 0.02f, -halfZ);
+            floorRelief.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             MeshFilter reliefFilter = floorRelief.AddComponent<MeshFilter>();
             reliefFilter.mesh = ReliefTileMesh.Build(FloorTextureData.CreateReliefTexture(), halfX * 2f, halfZ * 2f, 0.05f, 0.01f, 2, 0.45f, true);
             floorRelief.AddComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("KazGame/PixelVertexColorLit") ?? Shader.Find("Universal Render Pipeline/Lit"));

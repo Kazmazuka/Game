@@ -82,7 +82,7 @@ namespace KazGame.Weapons
         }
 
         /// <summary>振り始めたときに1回呼ばれる（将来の攻撃判定などの接続用）。</summary>
-        public event System.Action SwingStarted;
+        public static event System.Action SwingStarted;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoCreate()

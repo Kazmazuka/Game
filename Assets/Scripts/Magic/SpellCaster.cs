@@ -25,7 +25,7 @@ namespace KazGame.Magic
                 viewmodel = FindFirstObjectByType<WeaponViewmodel>();
                 if (viewmodel != null)
                 {
-                    viewmodel.SwingStarted += OnSwingStarted;
+                    WeaponViewmodel.SwingStarted += OnSwingStarted;
                 }
             }
 
@@ -44,7 +44,7 @@ namespace KazGame.Magic
         {
             if (viewmodel != null)
             {
-                viewmodel.SwingStarted -= OnSwingStarted;
+                WeaponViewmodel.SwingStarted -= OnSwingStarted;
             }
         }
 
