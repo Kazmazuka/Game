@@ -20,16 +20,16 @@ namespace KazGame.Weapons
         [Header("Mesh")]
         [Tooltip("空なら仮の剣テクスチャを生成して使う。差し替え時は Read/Write 有効のテクスチャを指定")]
         public Texture2D textureOverride;
-        [Min(0.001f)] public float pixelSize = 0.015f;
+        [Min(0.001f)] public float pixelSize = 0.017f;
         [Min(0.001f)] public float thickness = 0.04f;
         [Tooltip("メッシュの原点（画像に対する 0～1）。手で握る位置に合わせる。振りの回転中心になる")]
         public Vector2 pivot = new Vector2(0.16f, 0.16f);
         [Range(0f, 1f)] public float sideBrightness = 0.6f;
 
         [Header("Rest Pose (カメラのローカル座標)")]
-        public Vector3 restPosition = new Vector3(0.46f, -0.42f, 0.5f);
+        public Vector3 restPosition = new Vector3(0.34f, -0.34f, 0.55f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(12f, -22f, -38f);
+        public Vector3 restEuler = new Vector3(18f, -18f, -15f);
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
@@ -341,7 +341,7 @@ namespace KazGame.Weapons
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
             go.transform.localPosition = new Vector3(0f, 0f, 0.6f);
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, -15f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, 15f);
             go.AddComponent<SlashArc>();
         }
 
@@ -350,8 +350,8 @@ namespace KazGame.Weapons
             const int segments = 28;
             const float inner = 0.55f;
             const float outer = 0.68f;
-            const float startAngle = 50f;
-            const float endAngle = -80f;
+            const float startAngle = -50f;
+            const float endAngle = 80f;
             var vertices = new Vector3[(segments + 1) * 2];
             var colors = new Color[(segments + 1) * 2];
             var triangles = new int[segments * 6];
@@ -401,7 +401,7 @@ namespace KazGame.Weapons
             }
             float scale = 0.85f + 0.2f * t;
             transform.localScale = new Vector3(scale, scale, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, -15f - 35f * t);
+            transform.localRotation = Quaternion.Euler(0f, 0f, 15f + 35f * t);
             transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(0.6f, 1.9f, t));
             Color c = material.color;
             c.a = 1f - t;
