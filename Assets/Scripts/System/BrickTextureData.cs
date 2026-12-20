@@ -101,17 +101,26 @@ namespace KazGame.Core
                 int rowInTile = (by * brickH) % tileH;
                 for (int bx = 0; bx < w / brickW; bx++)
                 {
-                    Color32[] src;
-                    int srcBx;
-                    // 穴あき（欠けた）レンガは頻度を下げる: 選んだら7割で選び直す
-                    for (int attempt = 0; ; attempt++)
+                    // 正常70% / ひび割れ20% / 穴あき10% で種類を決めてから、その種類のレンガを選ぶ
+                    int roll = rng.Next(100);
+                    int wantKind = roll < 70 ? 0 : (roll < 90 ? 1 : 2);
+                    Color32[] src = null;
+                    int srcBx = 0;
+                    for (int attempt = 0; attempt < 40; attempt++)
+                    {
+                        Color32[] cand = tiles[rng.Next(tiles.Length)];
+                        int candBx = rng.Next(tileW / brickW);
+                        if (ClassifyBrick(cand, tileW, candBx * brickW, rowInTile, brickW, brickH) == wantKind)
+                        {
+                            src = cand;
+                            srcBx = candBx;
+                            break;
+                        }
+                    }
+                    if (src == null)
                     {
                         src = tiles[rng.Next(tiles.Length)];
                         srcBx = rng.Next(tileW / brickW);
-                        if (attempt >= 3 || !IsHoleBrick(src, tileW, srcBx * brickW, rowInTile, brickW, brickH) || rng.Next(10) < 3)
-                        {
-                            break;
-                        }
                     }
                     bool flipX = false;
                     for (int y = 0; y < brickH; y++)
@@ -132,6 +141,25 @@ namespace KazGame.Core
             texture.wrapMode = TextureWrapMode.Repeat;
             texture.Apply(false, false);
             return texture;
+        }
+
+        // 0=正常 1=ひび割れ 2=穴あき
+        private static int ClassifyBrick(Color32[] pixels, int tileW, int startX, int startY, int brickW, int brickH)
+        {
+            int sum = 0;
+            int dark = 0;
+            for (int y = 0; y < brickH; y++)
+            {
+                for (int x = 0; x < brickW; x++)
+                {
+                    int r = pixels[(startY + y) * tileW + startX + x].r;
+                    sum += r;
+                    if (r < 60) dark++;
+                }
+            }
+            if (sum / (brickW * brickH) < 70) return 2;
+            if (dark >= 6) return 1;
+            return 0;
         }
 
         private static bool IsHoleBrick(Color32[] pixels, int tileW, int startX, int startY, int brickW, int brickH)
