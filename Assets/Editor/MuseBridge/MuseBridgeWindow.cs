@@ -498,12 +498,54 @@ namespace MuseBridge
                     AssetDatabase.Refresh();
                     return Ok("refresh requested");
 
+                case "git_pull":
+                    return CmdGitPull();
+
                 case "console":
                     lock (consoleLock)
                         return Ok("console", string.Join("\n", consoleBuffer.ToArray()));
 
                 default:
                     return Fail("unknown command: " + r.command);
+            }
+        }
+
+        static BridgeResponse CmdGitPull()
+        {
+            // Fixed command only: pull the project repository so Muse can
+            // apply new scripts without the user running the setup .bat.
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "git",
+                Arguments = "pull origin main",
+                WorkingDirectory = projectRoot,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            try
+            {
+                using (var proc = System.Diagnostics.Process.Start(psi))
+                {
+                    string stdout = proc.StandardOutput.ReadToEnd();
+                    string stderr = proc.StandardError.ReadToEnd();
+                    if (!proc.WaitForExit(60000))
+                    {
+                        try { proc.Kill(); } catch { }
+                        return Fail("git pull timed out");
+                    }
+                    AssetDatabase.Refresh();
+                    string output = (stdout + stderr).Trim();
+                    if (proc.ExitCode != 0)
+                        return Fail("git pull failed: " + output);
+                    return Ok("git pull done", output);
+                }
+            }
+            catch (Exception e)
+            {
+                return Fail("git pull error: " + e.Message);
             }
         }
 
