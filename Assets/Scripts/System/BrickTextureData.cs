@@ -103,7 +103,7 @@ namespace KazGame.Core
                 {
                     // 正常70% / ひび割れ20% / 穴あき10% で種類を決めてから、その種類のレンガを選ぶ
                     int roll = rng.Next(100);
-                    int wantKind = roll < 70 ? 0 : (roll < 90 ? 1 : 2);
+                    int wantKind = roll < 80 ? 0 : (roll < 95 ? 1 : 2);
                     Color32[] src = null;
                     int srcBx = 0;
                     for (int attempt = 0; attempt < 40; attempt++)
@@ -157,8 +157,8 @@ namespace KazGame.Core
                     if (r < 60) dark++;
                 }
             }
-            if (sum / (brickW * brickH) < 70) return 2;
-            if (dark >= 6) return 1;
+            if (sum / (brickW * brickH) < 70 || dark >= 4) return 2;
+            if (dark >= 2) return 1;
             return 0;
         }
 
