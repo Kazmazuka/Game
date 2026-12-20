@@ -343,7 +343,7 @@ namespace KazGame.Weapons
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
             go.transform.localPosition = new Vector3(0f, 0f, 0.8f);
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, -40f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, 40f);
             go.AddComponent<SlashArc>();
         }
 
@@ -384,7 +384,7 @@ namespace KazGame.Weapons
             }
             float scale = 0.85f + 0.2f * t;
             transform.localScale = new Vector3(scale, scale, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, -40f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, 40f);
             transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(0.8f, 2.2f, t));
             Color c = material.color;
             c.a = 1f - t;
