@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace KazGame.Player
 {
@@ -53,6 +54,9 @@ namespace KazGame.Player
         private float jumpBufferTimer;
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
+        private KeyCode resolvedDashKeyCode = KeyCode.None;
+        private Key resolvedDashKey = Key.None;
+        private bool dashKeyValid;
 
         public bool IsGrounded
         {
@@ -105,6 +109,22 @@ namespace KazGame.Player
             verticalVelocity = 0f;
         }
 
+        // dashKey (KeyCode) を新Input Systemの Key に名前一致で変換する。変更時のみ再解決。
+        private bool IsDashKeyPressed(Keyboard keyboard)
+        {
+            if (resolvedDashKeyCode != dashKey)
+            {
+                resolvedDashKeyCode = dashKey;
+                Key parsed;
+                dashKeyValid = System.Enum.TryParse(dashKey.ToString(), out parsed)
+                    && parsed != Key.None
+                    && System.Enum.IsDefined(typeof(Key), parsed);
+                resolvedDashKey = dashKeyValid ? parsed : Key.None;
+            }
+
+            return dashKeyValid && keyboard[resolvedDashKey].isPressed;
+        }
+
         private void Update()
         {
             float dt = Time.deltaTime;
@@ -114,12 +134,18 @@ namespace KazGame.Player
 
             Vector2 moveInput = Vector2.zero;
             bool wantsDash = false;
-            if (canControl)
+            Keyboard keyboard = Keyboard.current;
+            if (canControl && keyboard != null)
             {
-                moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-                moveInput = Vector2.ClampMagnitude(moveInput, 1f);
-                wantsDash = Input.GetKey(dashKey);
-                if (Input.GetButtonDown("Jump"))
+                float moveX = 0f;
+                float moveY = 0f;
+                if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) { moveX += 1f; }
+                if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) { moveX -= 1f; }
+                if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) { moveY += 1f; }
+                if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) { moveY -= 1f; }
+                moveInput = Vector2.ClampMagnitude(new Vector2(moveX, moveY), 1f);
+                wantsDash = IsDashKeyPressed(keyboard);
+                if (keyboard.spaceKey.wasPressedThisFrame)
                 {
                     jumpBufferTimer = jumpBufferTime;
                 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace KazGame.Player
 {
@@ -21,6 +22,9 @@ namespace KazGame.Player
 
         [Tooltip("ONの間は、カーソルがロックされているときだけ視点を動かす")]
         public bool requireCursorLock = true;
+
+        // 旧 Input Manager の Mouse X/Y（sensitivity 0.1）と同等の感覚にするための係数。
+        private const float MouseDeltaScale = 0.1f;
 
         private float pitch;
 
@@ -45,8 +49,15 @@ namespace KazGame.Player
                 return;
             }
 
-            float mouseX = Input.GetAxis("Mouse X") * sensitivity;
-            float mouseY = Input.GetAxis("Mouse Y") * sensitivity;
+            Mouse mouse = Mouse.current;
+            if (mouse == null)
+            {
+                return;
+            }
+
+            Vector2 delta = mouse.delta.ReadValue();
+            float mouseX = delta.x * MouseDeltaScale * sensitivity;
+            float mouseY = delta.y * MouseDeltaScale * sensitivity;
 
             transform.Rotate(0f, mouseX, 0f, Space.Self);
 

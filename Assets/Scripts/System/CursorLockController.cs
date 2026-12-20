@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace KazGame.Core
 {
@@ -9,6 +10,10 @@ namespace KazGame.Core
     {
         public bool lockOnStart = true;
         public KeyCode unlockKey = KeyCode.Escape;
+
+        private KeyCode resolvedUnlockKeyCode = KeyCode.None;
+        private Key resolvedUnlockKey = Key.None;
+        private bool unlockKeyValid;
 
         public static bool IsLocked
         {
@@ -37,14 +42,33 @@ namespace KazGame.Core
 
         private void Update()
         {
-            if (Input.GetKeyDown(unlockKey))
+            Keyboard keyboard = Keyboard.current;
+            Mouse mouse = Mouse.current;
+
+            if (keyboard != null && WasUnlockKeyPressed(keyboard))
             {
                 Unlock();
             }
-            else if (!IsLocked && Input.GetMouseButtonDown(0))
+            else if (!IsLocked && mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
                 Lock();
             }
+        }
+
+        // unlockKey (KeyCode) を新Input Systemの Key に名前一致で変換する。変更時のみ再解決。
+        private bool WasUnlockKeyPressed(Keyboard keyboard)
+        {
+            if (resolvedUnlockKeyCode != unlockKey)
+            {
+                resolvedUnlockKeyCode = unlockKey;
+                Key parsed;
+                unlockKeyValid = System.Enum.TryParse(unlockKey.ToString(), out parsed)
+                    && parsed != Key.None
+                    && System.Enum.IsDefined(typeof(Key), parsed);
+                resolvedUnlockKey = unlockKeyValid ? parsed : Key.None;
+            }
+
+            return unlockKeyValid && keyboard[resolvedUnlockKey].wasPressedThisFrame;
         }
 
         private void OnDestroy()
