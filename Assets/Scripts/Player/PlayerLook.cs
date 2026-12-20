@@ -48,6 +48,8 @@ namespace KazGame.Player
         private float dipOffset;      // 着地の沈み込み現在値 (m, 負)
         private float dipVelocity;    // 沈み込みのバネ速度
         private bool wasGrounded = true;
+        private Vector3 lastPosition;
+        private bool hasLastPosition;
         private float lastFallSpeed;
 
         private void Awake()
@@ -94,7 +96,16 @@ namespace KazGame.Player
 
         private void UpdateHeadBob(float dt)
         {
-            float speed = controller != null ? controller.HorizontalSpeed : 0f;
+            // 速度は自分の位置変化から測る（他コンポーネントの状態に依存しない）
+            float speed = 0f;
+            if (hasLastPosition && dt > 0f)
+            {
+                Vector3 delta = transform.position - lastPosition;
+                delta.y = 0f;
+                speed = delta.magnitude / dt;
+            }
+            lastPosition = transform.position;
+            hasLastPosition = true;
             bool grounded = controller == null || controller.IsGrounded;
 
             // 着地の検出: 落下速度に応じて沈み込む

@@ -55,9 +55,9 @@ namespace KazGame.Weapons
 
         [Header("Sway (視点移動に対する遅れ)")]
         [Tooltip("視点移動速度(px/秒)あたりの傾き（度）")]
-        [Min(0f)] public float swayRotation = 0.004f;
+        [Min(0f)] public float swayRotation = 0f;
         [Tooltip("視点移動速度(px/秒)あたりのずれ（m）")]
-        [Min(0f)] public float swayPosition = 0.00003f;
+        [Min(0f)] public float swayPosition = 0f;
         [Min(0f)] public float swayMaxAngle = 5f;
         [Min(0f)] public float swayMaxOffset = 0.03f;
         [Tooltip("大きいほど素早く追従（遅れが小さい）")]
