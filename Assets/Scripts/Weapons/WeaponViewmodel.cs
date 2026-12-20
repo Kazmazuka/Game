@@ -29,7 +29,7 @@ namespace KazGame.Weapons
         [Header("Rest Pose (カメラのローカル座標)")]
         public Vector3 restPosition = new Vector3(0.34f, -0.34f, 0.55f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(18f, -18f, -15f);
+        public Vector3 restEuler = new Vector3(8f, -12f, -5f);
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
