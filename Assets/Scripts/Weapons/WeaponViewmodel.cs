@@ -166,6 +166,7 @@ namespace KazGame.Weapons
             meshRenderer.sharedMaterial = material;
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
+            meshRenderer.allowOcclusionWhenDynamic = false;
             meshRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         }
@@ -373,6 +374,7 @@ namespace KazGame.Weapons
             meshRenderer.sharedMaterial = material;
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
+            meshRenderer.allowOcclusionWhenDynamic = false;
         }
 
         private void Update()
