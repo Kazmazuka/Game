@@ -40,6 +40,7 @@ namespace KazGame.Core
         };
 
         private readonly VoxelMaterialFactory materials = new VoxelMaterialFactory();
+        private Material floorMaterial;
         private Transform roomRoot;
 
         private void Awake()
@@ -98,6 +99,7 @@ namespace KazGame.Core
         {
             roomRoot = new GameObject("TestRoom").transform;
 
+            if (floorMaterial == null) floorMaterial = FloorTextureData.CreateMaterial();
             int tilesX = Mathf.Max(1, Mathf.CeilToInt(roomSize.x / tileSize));
             int tilesZ = Mathf.Max(1, Mathf.CeilToInt(roomSize.y / tileSize));
             float halfX = tilesX * tileSize * 0.5f;
@@ -108,9 +110,9 @@ namespace KazGame.Core
             {
                 for (int iz = 0; iz < tilesZ; iz++)
                 {
-                    Color tileColor = ((ix + iz) % 2 == 0) ? floorColorA : floorColorB;
                     Vector3 center = new Vector3(-halfX + (ix + 0.5f) * tileSize, -1f, -halfZ + (iz + 0.5f) * tileSize);
-                    AddBlock("Floor_" + ix + "_" + iz, center, new Vector3(tileSize, 1f, tileSize), tileColor);
+                    GameObject floorTile = AddBlock("Floor_" + ix + "_" + iz, center, new Vector3(tileSize, 1f, tileSize), Color.white);
+                    floorTile.GetComponent<Renderer>().sharedMaterial = floorMaterial;
                 }
             }
 
