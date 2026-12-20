@@ -30,11 +30,11 @@ namespace KazGame.Player
         [Tooltip("1歩の長さ (m)。小さいほど細かく揺れる")]
         [Min(0.1f)] public float strideLength = 0.75f;
         [Tooltip("上下の揺れ幅 (m)")]
-        [Min(0f)] public float bobVertical = 0.035f;
+        [Min(0f)] public float bobVertical = 0.05f;
         [Tooltip("左右の揺れ幅 (m)")]
-        [Min(0f)] public float bobHorizontal = 0.022f;
+        [Min(0f)] public float bobHorizontal = 0.03f;
         [Tooltip("首の傾きの揺れ (度)")]
-        [Min(0f)] public float bobRoll = 0.45f;
+        [Min(0f)] public float bobRoll = 0.7f;
         [Tooltip("着地で沈む量 (m)")]
         [Min(0f)] public float landingDip = 0.09f;
 

@@ -129,7 +129,7 @@ namespace KazGame.Weapons
             Texture2D source = textureOverride;
             if (source == null)
             {
-                generated = PlaceholderSwordTexture.Create();
+                generated = SwordTextureData.Create();
                 source = generated;
             }
 
@@ -137,7 +137,7 @@ namespace KazGame.Weapons
             if (mesh == null && generated == null)
             {
                 // textureOverride が使えなかった場合は仮テクスチャで作り直す
-                generated = PlaceholderSwordTexture.Create();
+                generated = SwordTextureData.Create();
                 mesh = PixelExtrudeMesh.Build(generated, pixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
             }
 
