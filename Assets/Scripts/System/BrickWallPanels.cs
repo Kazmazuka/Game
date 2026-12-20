@@ -144,7 +144,7 @@ namespace KazGame.Core
             int countX = Mathf.Max(1, Mathf.RoundToInt(length / tileWorldSize));
             int countY = Mathf.Max(1, Mathf.RoundToInt(wallHeight / tileWorldSize));
 
-            Texture2D tiled = MakeTiledTexture(sourceTexture, countX, countY);
+            Texture2D tiled = BrickTextureData.CreateComposite(countX, countY, panelName.GetHashCode());
             Mesh wallMesh = ReliefTileMesh.Build(tiled, length, wallHeight, reliefDepth, baseHeight, heightLevels, grooveThreshold, true);
             Destroy(tiled);
             if (wallMesh == null)
