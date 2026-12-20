@@ -27,9 +27,9 @@ namespace KazGame.Weapons
         [Range(0f, 1f)] public float sideBrightness = 0.6f;
 
         [Header("Rest Pose (カメラのローカル座標)")]
-        public Vector3 restPosition = new Vector3(0.32f, -0.32f, 0.58f);
+        public Vector3 restPosition = new Vector3(0.38f, -0.36f, 0.55f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(15f, -12f, 18f);
+        public Vector3 restEuler = new Vector3(28f, -28f, 8f);
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
@@ -340,18 +340,18 @@ namespace KazGame.Weapons
             if (cameraTransform == null) return;
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
-            go.transform.localPosition = new Vector3(0.02f, -0.02f, 0.75f);
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, 25f);
+            go.transform.localPosition = new Vector3(0.08f, 0.02f, 0.8f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, -15f);
             go.AddComponent<SlashArc>();
         }
 
         private void Awake()
         {
             const int segments = 28;
-            const float inner = 0.22f;
-            const float outer = 0.62f;
-            const float startAngle = 115f;
-            const float endAngle = -55f;
+            const float inner = 0.34f;
+            const float outer = 0.52f;
+            const float startAngle = 70f;
+            const float endAngle = -110f;
             var vertices = new Vector3[(segments + 1) * 2];
             var colors = new Color[(segments + 1) * 2];
             var triangles = new int[segments * 6];
@@ -362,8 +362,8 @@ namespace KazGame.Weapons
                 var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
                 vertices[i * 2] = dir * inner;
                 vertices[i * 2 + 1] = dir * outer;
-                float alpha = Mathf.Sin(t * Mathf.PI) * 0.85f;
-                colors[i * 2] = new Color(0.75f, 0.9f, 1f, 0f);
+                float alpha = Mathf.Sin(t * Mathf.PI) * 0.55f;
+                colors[i * 2] = new Color(0.75f, 0.9f, 1f, alpha * 0.25f);
                 colors[i * 2 + 1] = new Color(0.9f, 0.97f, 1f, alpha);
                 if (i < segments)
                 {
@@ -399,9 +399,9 @@ namespace KazGame.Weapons
                 Destroy(gameObject);
                 return;
             }
-            float scale = 0.8f + 0.35f * t;
+            float scale = 0.85f + 0.2f * t;
             transform.localScale = new Vector3(scale, scale, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, 25f - 55f * t);
+            transform.localRotation = Quaternion.Euler(0f, 0f, -15f - 35f * t);
             Color c = material.color;
             c.a = 1f - t;
             material.color = c;

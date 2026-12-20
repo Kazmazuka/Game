@@ -20,13 +20,13 @@ namespace KazGame.Core
         [Tooltip("タイル1枚の目安サイズ（m）。壁の長さを割って四捨五入した整数回だけ繰り返す")]
         [Min(0.25f)] public float tileWorldSize = 3f;
         [Tooltip("溝の底から最も高い面までの高さ差（m）")]
-        [Min(0f)] public float reliefDepth = 0.05f;
+        [Min(0f)] public float reliefDepth = 0.035f;
         [Tooltip("溝の底の、壁面からの浮き（m）")]
         [Min(0f)] public float baseHeight = 0.01f;
         [Tooltip("目地より上の高さの段階数")]
-        [Range(1, 8)] public int heightLevels = 3;
+        [Range(1, 8)] public int heightLevels = 2;
         [Tooltip("正規化した明るさがこの値以下なら溝（0～1）")]
-        [Range(0f, 0.9f)] public float grooveThreshold = 0.25f;
+        [Range(0f, 0.9f)] public float grooveThreshold = 0.45f;
 
         [Header("Placement")]
         [Tooltip("壁の親オブジェクト名（TestRoomBootstrap が作る名前）")]
