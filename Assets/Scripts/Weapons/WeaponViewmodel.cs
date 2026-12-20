@@ -27,11 +27,11 @@ namespace KazGame.Weapons
         [Range(0f, 1f)] public float sideBrightness = 0.85f;
 
         [Header("Rest Pose (カメラのローカル座標)")]
-        public Vector3 restPosition = new Vector3(0.42f, -0.38f, 0.55f);
+        public Vector3 restPosition = new Vector3(0.38f, -0.34f, 0.55f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(10f, -15f, 22f);
+        public Vector3 restEuler = new Vector3(0f, 0f, 0f);
         [Tooltip("剣の長軸（柄から刃先）まわりの回転（度）。刃の平らな面の向き")]
-        public float bladeRoll = -45f;
+        public float bladeRoll = 0f;
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
