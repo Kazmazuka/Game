@@ -160,6 +160,10 @@ namespace KazGame.Weapons
 
             GameObject meshObject = new GameObject("SwordMesh");
             meshObject.transform.SetParent(transform, false);
+            // ユーザーが実機で調整した剣メッシュの姿勢（柄は画面外）
+            meshObject.transform.localPosition = new Vector3(-0.13f, 0.08f, -0.22f);
+            meshObject.transform.localRotation = Quaternion.Euler(-10.847f, -106.752f, 39.322f);
+            meshObject.transform.localScale = new Vector3(0.6f, 0.6f, 1.25f);
             MeshFilter meshFilter = meshObject.AddComponent<MeshFilter>();
             MeshRenderer meshRenderer = meshObject.AddComponent<MeshRenderer>();
             meshFilter.sharedMesh = mesh;
