@@ -12,7 +12,7 @@ namespace KazGame.Weapons
     /// </summary>
     public class WeaponViewmodel : MonoBehaviour
     {
-        private const string ShaderResourcePath = "Shaders/PixelVertexColor";
+        private const string ShaderResourcePath = "Shaders/PixelVertexColorViewmodel";
         private const float AlphaThreshold = 0.5f;
 
         private static WeaponViewmodel instance;
@@ -20,16 +20,16 @@ namespace KazGame.Weapons
         [Header("Mesh")]
         [Tooltip("空なら仮の剣テクスチャを生成して使う。差し替え時は Read/Write 有効のテクスチャを指定")]
         public Texture2D textureOverride;
-        [Min(0.001f)] public float pixelSize = 0.02f;
+        [Min(0.001f)] public float pixelSize = 0.015f;
         [Min(0.001f)] public float thickness = 0.04f;
         [Tooltip("メッシュの原点（画像に対する 0～1）。手で握る位置に合わせる。振りの回転中心になる")]
-        public Vector2 pivot = new Vector2(0.484f, 0.22f);
+        public Vector2 pivot = new Vector2(0.16f, 0.16f);
         [Range(0f, 1f)] public float sideBrightness = 0.6f;
 
         [Header("Rest Pose (カメラのローカル座標)")]
-        public Vector3 restPosition = new Vector3(0.30f, -0.34f, 0.55f);
+        public Vector3 restPosition = new Vector3(0.32f, -0.32f, 0.58f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(20f, 15f, 12f);
+        public Vector3 restEuler = new Vector3(15f, -12f, 18f);
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
@@ -258,7 +258,12 @@ namespace KazGame.Weapons
             float strike = Mathf.Max(strikeTime, 0.01f);
             float recover = Mathf.Max(recoverTime, 0.01f);
 
+            float prevTimer = swingTimer;
             swingTimer += dt * Mathf.Max(swingSpeed, 0.1f);
+            if (prevTimer < windup && swingTimer >= windup)
+            {
+                SlashArc.Spawn(transform.parent);
+            }
 
             if (swingTimer < windup)
             {
@@ -319,6 +324,87 @@ namespace KazGame.Weapons
             position.x += swayOffset.x;
             position.y += swayOffset.y + breath * breatheAmplitude;
             transform.localPosition = position;
+        }
+    }
+
+    /// <summary>振り下ろしに合わせて出る斬撃の弧エフェクト（カメラ空間、短命）。</summary>
+    public class SlashArc : MonoBehaviour
+    {
+        private float age;
+        private const float Life = 0.22f;
+        private MeshRenderer meshRenderer;
+        private Material material;
+
+        public static void Spawn(Transform cameraTransform)
+        {
+            if (cameraTransform == null) return;
+            var go = new GameObject("SlashArc");
+            go.transform.SetParent(cameraTransform, false);
+            go.transform.localPosition = new Vector3(0.02f, -0.02f, 0.75f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, 25f);
+            go.AddComponent<SlashArc>();
+        }
+
+        private void Awake()
+        {
+            const int segments = 28;
+            const float inner = 0.22f;
+            const float outer = 0.62f;
+            const float startAngle = 115f;
+            const float endAngle = -55f;
+            var vertices = new Vector3[(segments + 1) * 2];
+            var colors = new Color[(segments + 1) * 2];
+            var triangles = new int[segments * 6];
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = (float)i / segments;
+                float angle = Mathf.Lerp(startAngle, endAngle, t) * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                vertices[i * 2] = dir * inner;
+                vertices[i * 2 + 1] = dir * outer;
+                float alpha = Mathf.Sin(t * Mathf.PI) * 0.85f;
+                colors[i * 2] = new Color(0.75f, 0.9f, 1f, 0f);
+                colors[i * 2 + 1] = new Color(0.9f, 0.97f, 1f, alpha);
+                if (i < segments)
+                {
+                    int v = i * 2;
+                    int tri = i * 6;
+                    triangles[tri] = v; triangles[tri + 1] = v + 1; triangles[tri + 2] = v + 2;
+                    triangles[tri + 3] = v + 1; triangles[tri + 4] = v + 3; triangles[tri + 5] = v + 2;
+                }
+            }
+            var mesh = new Mesh();
+            mesh.vertices = vertices;
+            mesh.colors = colors;
+            mesh.triangles = triangles;
+            mesh.RecalculateBounds();
+
+            var filter = gameObject.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            meshRenderer = gameObject.AddComponent<MeshRenderer>();
+            Shader shader = Shader.Find("Sprites/Default");
+            material = new Material(shader);
+            material.renderQueue = 4000;
+            meshRenderer.sharedMaterial = material;
+            meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            meshRenderer.receiveShadows = false;
+        }
+
+        private void Update()
+        {
+            age += Time.deltaTime;
+            float t = age / Life;
+            if (t >= 1f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            float scale = 0.8f + 0.35f * t;
+            transform.localScale = new Vector3(scale, scale, 1f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, 25f - 55f * t);
+            Color c = material.color;
+            c.a = 1f - t;
+            material.color = c;
         }
     }
 }

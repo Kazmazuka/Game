@@ -27,10 +27,10 @@ namespace KazGame.Player
         [Header("Head Bob")]
         [Tooltip("歩行揺れの全体の強さ。1で標準、0で無効")]
         [Range(0f, 2f)] public float bobStrength = 1f;
-        [Tooltip("1歩の長さ (m)。小さいほど細かく揺れる")]
-        [Min(0.1f)] public float strideLength = 0.75f;
+        [Tooltip("左右の揺れ1周期の距離 (m)。上下はこの半分の周期")]
+        [Min(0.1f)] public float strideLength = 3.8f;
         [Tooltip("上下の揺れ幅 (m)")]
-        [Min(0f)] public float bobVertical = 0.05f;
+        [Min(0f)] public float bobVertical = 0.06f;
         [Tooltip("左右の揺れ幅 (m)")]
         [Min(0f)] public float bobHorizontal = 0.03f;
         [Tooltip("首の傾きの揺れ (度)")]
@@ -124,7 +124,7 @@ namespace KazGame.Player
             if (grounded && speed > 0.01f)
             {
                 // 進んだ距離で位相を進めるので、速さが変わっても足運びと合う
-                bobPhase += (speed * dt / strideLength) * Mathf.PI;
+                bobPhase += (speed * dt / strideLength) * Mathf.PI * 2f;
             }
 
             float strength = bobBlend * bobStrength;

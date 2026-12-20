@@ -36,7 +36,7 @@ namespace KazGame.Player
 
         [Header("Capsule (CharacterController)")]
         [Min(0.5f)] public float height = 1.8f;
-        [Min(0.1f)] public float radius = 0.43f;
+        [Min(0.1f)] public float radius = 0.48f;
         [Min(0f)] public float stepOffset = 0.3f;
         [Range(0f, 89f)] public float slopeLimit = 45f;
         [Min(0.0001f)] public float skinWidth = 0.03f;
