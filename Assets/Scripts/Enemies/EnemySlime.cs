@@ -66,6 +66,12 @@ namespace KazGame.Enemies
             Material mat = new Material(shader);
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
             if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.78f));
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 1f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = 3000;
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mats.Add(mat);
 
             float s = 1f / 16f;
@@ -171,7 +177,7 @@ namespace KazGame.Enemies
                 {
                     foreach (Material mat in mats)
                     {
-                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.78f));
                     }
                 }
             }
@@ -189,15 +195,35 @@ namespace KazGame.Enemies
             TakeDamage(34f);
         }
 
+        private void SpawnHitBurst()
+        {
+            for (int i = 0; i < 14; i++)
+            {
+                GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                p.name = "SlimeHitParticle";
+                Destroy(p.GetComponent<Collider>());
+                p.transform.position = transform.position + Vector3.up * 0.5f;
+                p.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.05f, 0.12f);
+                Material m = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                Color c = new Color(0.25f, 0.9f, 0.3f, 0.85f);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+                p.GetComponent<Renderer>().sharedMaterial = m;
+                Rigidbody rb = p.AddComponent<Rigidbody>();
+                rb.velocity = new Vector3(UnityEngine.Random.Range(-2f, 2f), UnityEngine.Random.Range(2f, 4.5f), UnityEngine.Random.Range(-2f, 2f));
+                Destroy(p, 0.7f);
+            }
+        }
+
         public void TakeDamage(float amount)
         {
             hp -= amount;
             flashTimer = 0.15f;
             foreach (Material mat in mats)
             {
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 0.4f, 0.4f));
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 0.4f, 0.4f, 0.78f));
             }
             Debug.Log("スライムに" + amount + "ダメージ 残りHP " + hp);
+            SpawnHitBurst();
             if (hp <= 0f)
             {
                 Destroy(gameObject);

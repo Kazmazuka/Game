@@ -353,8 +353,8 @@ namespace KazGame.Weapons
             if (cameraTransform == null) return;
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
-            go.transform.localPosition = new Vector3(0f, 0f, 0.8f);
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, 40f);
+            go.transform.localPosition = new Vector3(0.32f, -0.05f, 0.9f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, -35f);
             go.AddComponent<SlashArc>();
         }
 
