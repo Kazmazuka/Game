@@ -30,6 +30,8 @@ namespace KazGame.Weapons
         public Vector3 restPosition = new Vector3(0.4f, -0.4f, 0.5f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
         public Vector3 restEuler = new Vector3(10f, -15f, 22f);
+        [Tooltip("剣の長軸（柄から刃先）まわりの回転（度）。刃の平らな面の向き")]
+        public float bladeRoll = 75f;
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
@@ -320,7 +322,7 @@ namespace KazGame.Weapons
             float breath = Mathf.Sin(Time.time * breatheSpeed);
 
             Vector3 deltaEuler = swingEuler + new Vector3(swayAngle.x, swayAngle.y, breath * breatheRoll);
-            transform.localRotation = Quaternion.Euler(deltaEuler) * Quaternion.Euler(restEuler);
+            transform.localRotation = Quaternion.Euler(deltaEuler) * Quaternion.Euler(restEuler) * Quaternion.AngleAxis(bladeRoll, new Vector3(1f, 1f, 0f).normalized);
 
             Vector3 position = restPosition + swingOffset;
             position.x += swayOffset.x;
