@@ -120,8 +120,21 @@ namespace KazGame.Enemies
             return mesh;
         }
 
+        private bool swingSubscribed;
+        private void TrySubscribeSwing()
+        {
+            if (swingSubscribed) return;
+            WeaponViewmodel vm = FindObjectOfType<WeaponViewmodel>();
+            if (vm != null)
+            {
+                vm.SwingStarted += OnPlayerSwing;
+                swingSubscribed = true;
+            }
+        }
+
         private void Update()
         {
+            TrySubscribeSwing();
             if (player == null)
             {
                 GameObject p = GameObject.Find("Player");
