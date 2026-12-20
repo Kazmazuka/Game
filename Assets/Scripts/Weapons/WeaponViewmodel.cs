@@ -20,16 +20,16 @@ namespace KazGame.Weapons
         [Header("Mesh")]
         [Tooltip("空なら仮の剣テクスチャを生成して使う。差し替え時は Read/Write 有効のテクスチャを指定")]
         public Texture2D textureOverride;
-        [Min(0.001f)] public float pixelSize = 0.017f;
+        [Min(0.001f)] public float pixelSize = 0.02f;
         [Min(0.001f)] public float thickness = 0.018f;
         [Tooltip("メッシュの原点（画像に対する 0～1）。手で握る位置に合わせる。振りの回転中心になる")]
         public Vector2 pivot = new Vector2(0.16f, 0.16f);
         [Range(0f, 1f)] public float sideBrightness = 0.85f;
 
         [Header("Rest Pose (カメラのローカル座標)")]
-        public Vector3 restPosition = new Vector3(0.34f, -0.34f, 0.55f);
+        public Vector3 restPosition = new Vector3(0.4f, -0.4f, 0.5f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(5f, -8f, 0f);
+        public Vector3 restEuler = new Vector3(10f, -15f, 22f);
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
