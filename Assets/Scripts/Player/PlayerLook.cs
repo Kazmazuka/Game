@@ -28,13 +28,13 @@ namespace KazGame.Player
         [Tooltip("歩行揺れの全体の強さ。1で標準、0で無効")]
         [Range(0f, 2f)] public float bobStrength = 1f;
         [Tooltip("左右の揺れ1周期の距離 (m)。上下はこの半分の周期")]
-        [Min(0.1f)] public float strideLength = 3.8f;
+        [Min(0.1f)] public float strideLength = 3.2f;
         [Tooltip("上下の揺れ幅 (m)")]
-        [Min(0f)] public float bobVertical = 0.06f;
+        [Min(0f)] public float bobVertical = 0.09f;
         [Tooltip("左右の揺れ幅 (m)")]
-        [Min(0f)] public float bobHorizontal = 0.03f;
+        [Min(0f)] public float bobHorizontal = 0.045f;
         [Tooltip("首の傾きの揺れ (度)")]
-        [Min(0f)] public float bobRoll = 0.7f;
+        [Min(0f)] public float bobRoll = 1.2f;
         [Tooltip("着地で沈む量 (m)")]
         [Min(0f)] public float landingDip = 0.09f;
 

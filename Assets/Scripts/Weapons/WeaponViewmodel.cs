@@ -21,15 +21,15 @@ namespace KazGame.Weapons
         [Tooltip("空なら仮の剣テクスチャを生成して使う。差し替え時は Read/Write 有効のテクスチャを指定")]
         public Texture2D textureOverride;
         [Min(0.001f)] public float pixelSize = 0.017f;
-        [Min(0.001f)] public float thickness = 0.04f;
+        [Min(0.001f)] public float thickness = 0.018f;
         [Tooltip("メッシュの原点（画像に対する 0～1）。手で握る位置に合わせる。振りの回転中心になる")]
         public Vector2 pivot = new Vector2(0.16f, 0.16f);
-        [Range(0f, 1f)] public float sideBrightness = 0.6f;
+        [Range(0f, 1f)] public float sideBrightness = 0.85f;
 
         [Header("Rest Pose (カメラのローカル座標)")]
         public Vector3 restPosition = new Vector3(0.34f, -0.34f, 0.55f);
         [Tooltip("度。刃が上向きの状態からの傾き。X:前方へ倒す / Y:内側へ向ける / Z:左へ倒す")]
-        public Vector3 restEuler = new Vector3(8f, -12f, -5f);
+        public Vector3 restEuler = new Vector3(5f, -8f, 0f);
 
         [Header("Swing")]
         [Tooltip("振りの速さ倍率。2 で倍速")]
@@ -343,50 +343,31 @@ namespace KazGame.Weapons
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
             go.transform.localPosition = new Vector3(0f, 0f, 0.6f);
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, 15f);
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, -40f);
             go.AddComponent<SlashArc>();
         }
 
         private void Awake()
         {
-            const int segments = 28;
-            const float inner = 0.55f;
-            const float outer = 0.68f;
-            const float startAngle = -50f;
-            const float endAngle = 80f;
-            var vertices = new Vector3[(segments + 1) * 2];
-            var colors = new Color[(segments + 1) * 2];
-            var triangles = new int[segments * 6];
-            for (int i = 0; i <= segments; i++)
+            // 細長い斜めの光の筋。手前から奥へ飛ぶ。
+            var mesh = new Mesh { name = "SlashStreak" };
+            mesh.vertices = new[]
             {
-                float t = (float)i / segments;
-                float angle = Mathf.Lerp(startAngle, endAngle, t) * Mathf.Deg2Rad;
-                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                vertices[i * 2] = dir * inner;
-                vertices[i * 2 + 1] = dir * outer;
-                float alpha = Mathf.Sin(t * Mathf.PI) * 0.55f;
-                colors[i * 2] = new Color(0.75f, 0.9f, 1f, 0f);
-                colors[i * 2 + 1] = new Color(0.9f, 0.97f, 1f, alpha);
-                if (i < segments)
-                {
-                    int v = i * 2;
-                    int tri = i * 6;
-                    triangles[tri] = v; triangles[tri + 1] = v + 1; triangles[tri + 2] = v + 2;
-                    triangles[tri + 3] = v + 1; triangles[tri + 4] = v + 3; triangles[tri + 5] = v + 2;
-                }
-            }
-            var mesh = new Mesh();
-            mesh.vertices = vertices;
-            mesh.colors = colors;
-            mesh.triangles = triangles;
-            mesh.RecalculateBounds();
-
+                new Vector3(-0.65f, -0.05f, 0f), new Vector3(0.65f, -0.05f, 0f),
+                new Vector3(-0.65f, 0.05f, 0f), new Vector3(0.65f, 0.05f, 0f)
+            };
+            mesh.colors = new[]
+            {
+                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.9f),
+                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.9f)
+            };
+            mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
             var filter = gameObject.AddComponent<MeshFilter>();
             filter.sharedMesh = mesh;
             meshRenderer = gameObject.AddComponent<MeshRenderer>();
             Shader shader = Shader.Find("Sprites/Default");
-            material = new Material(shader);
-            material.renderQueue = 4000;
+            material = new Material(shader) { renderQueue = 4000 };
             meshRenderer.sharedMaterial = material;
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
@@ -403,7 +384,7 @@ namespace KazGame.Weapons
             }
             float scale = 0.85f + 0.2f * t;
             transform.localScale = new Vector3(scale, scale, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, 15f + 35f * t);
+            transform.localRotation = Quaternion.Euler(0f, 0f, -40f);
             transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(0.6f, 1.9f, t));
             Color c = material.color;
             c.a = 1f - t;
