@@ -20,7 +20,7 @@ namespace KazGame.Core
             if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
-            mat.mainTextureScale = new Vector2(4f, 4f);
+            mat.mainTextureScale = new Vector2(1f, 1f);
             return mat;
         }
     }
