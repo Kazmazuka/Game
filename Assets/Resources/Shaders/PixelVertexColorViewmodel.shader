@@ -15,7 +15,7 @@ Shader "KazGame/PixelVertexColorViewmodel"
             Name "Unlit"
             Tags { "LightMode" = "UniversalForward" }
 
-            ZWrite Off
+            ZWrite On
             ZTest Always
             Cull Off
 
