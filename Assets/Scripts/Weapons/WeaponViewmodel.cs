@@ -340,7 +340,7 @@ namespace KazGame.Weapons
             if (cameraTransform == null) return;
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
-            go.transform.localPosition = new Vector3(0.08f, 0.02f, 0.8f);
+            go.transform.localPosition = new Vector3(0f, 0f, 1.15f);
             go.transform.localRotation = Quaternion.Euler(0f, 0f, -15f);
             go.AddComponent<SlashArc>();
         }
@@ -348,8 +348,8 @@ namespace KazGame.Weapons
         private void Awake()
         {
             const int segments = 28;
-            const float inner = 0.34f;
-            const float outer = 0.52f;
+            const float inner = 0.42f;
+            const float outer = 0.66f;
             const float startAngle = 70f;
             const float endAngle = -110f;
             var vertices = new Vector3[(segments + 1) * 2];
