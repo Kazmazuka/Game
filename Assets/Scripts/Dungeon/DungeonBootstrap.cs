@@ -55,6 +55,17 @@ namespace KazGame.Dungeon
             else RequestedInitialSeed = seed;
         }
 
+        // 脱出ポータルで拠点へ戻った後、次の入場では古いダンジョンに戻らず新シードで作り直す
+        static bool _regenerateOnNextEnter;
+
+        /// <summary>拠点（テスト部屋）へ脱出する。次のF8入場は新しいダンジョンになる。</summary>
+        public static void ExitToTestRoom()
+        {
+            if (s_instance == null || !IsDungeonActive) return;
+            _regenerateOnNextEnter = true;
+            s_instance.EnterTestRoom();
+        }
+
         // ---------------- 自動生成 ----------------
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -70,6 +81,7 @@ namespace KazGame.Dungeon
             StartRoomCenter = Vector3.zero;
             DeepestRoomCenter = Vector3.zero;
             DungeonGenerated = null;
+            _regenerateOnNextEnter = false;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -187,6 +199,12 @@ namespace KazGame.Dungeon
 
         void EnterDungeon()
         {
+            if (_regenerateOnNextEnter)
+            {
+                _regenerateOnNextEnter = false;
+                GenerateAndEnter(NewRandomSeed());
+                return;
+            }
             if (_dungeonRoot == null)
             {
                 GenerateAndEnter(NewRandomSeed());
