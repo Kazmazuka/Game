@@ -299,7 +299,9 @@ namespace KazGame.Weapons
             Mouse mouse = Mouse.current;
 
             // ロックした当日のクリック（ロックするためのクリック）では振らない
-            if (locked && lockedLastFrame && !swinging && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            if (locked && lockedLastFrame && !swinging && !InteractClick.ConsumedThisFrame
+                && !KazGame.Magic.SpellWheel.IsHolding
+                && mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
                 StartSwing();
             }

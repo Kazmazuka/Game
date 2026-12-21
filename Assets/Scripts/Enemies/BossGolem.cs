@@ -772,6 +772,8 @@ namespace KazGame.Enemies
             if (heldRock != null) { Destroy(heldRock); heldRock = null; }
 
             DropLoot();
+            if (KazGame.Magic.ManaPool.Instance != null)
+                KazGame.Magic.ManaPool.Instance.Restore(40f); // ボス撃破でMP回復
             if (Died != null) Died();
 
             SetEye(true, 0.6f);

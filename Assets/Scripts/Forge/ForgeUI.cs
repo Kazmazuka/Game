@@ -90,8 +90,8 @@ namespace KazGame.Forge
             CursorLockController.Unlock();
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
-            // 開いたときのEで即座に閉じないようにする
-            if (kb.escapeKey.wasPressedThisFrame || (kb.eKey.wasPressedThisFrame && Time.frameCount != openedFrame))
+            // Eはインベントリ用。鍛冶はEscで閉じる
+            if (kb.escapeKey.wasPressedThisFrame)
             {
                 Close();
                 return;

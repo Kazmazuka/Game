@@ -1,11 +1,13 @@
+using System.Collections.Generic;
 using KazGame.Weapons;
 using UnityEngine;
 
 namespace KazGame.Magic
 {
     /// <summary>
-    /// 剣を振る動作（WeaponViewmodel.SwingStarted）に合わせて、選択中の魔法をカメラ正面へ撃つ。
-    /// MPが足りなければ魔法だけ不発（剣はそのまま振れる）でHUDが赤く点滅する。
+    /// 剣を振る動作（WeaponViewmodel.SwingStarted）に合わせて、ONの魔法を全部カメラ正面へ撃つ。
+    /// MPはON魔法の合計を消費し、足りなければ魔法だけ不発（剣はそのまま振れる）でHUDが赤く点滅する。
+    /// 全部OFFなら魔法なしの通常攻撃になる。
     /// WeaponViewmodel 本体は書き換えず、公開イベントを購読するだけ。
     /// </summary>
     public sealed class SpellCaster : MonoBehaviour
@@ -15,7 +17,7 @@ namespace KazGame.Magic
 
         private bool pending;
         private float pendingTimer;
-        private SpellDefinition pendingSpell;
+        private List<SpellDefinition> pendingSpells;
 
         private void Awake()
         {
@@ -31,7 +33,7 @@ namespace KazGame.Magic
                 if (pendingTimer <= 0f)
                 {
                     pending = false;
-                    Cast(pendingSpell);
+                    CastAll(pendingSpells);
                 }
             }
         }
@@ -55,8 +57,15 @@ namespace KazGame.Magic
                 return;
             }
 
-            SpellDefinition spell = SpellWheel.SelectedSpell;
-            if (!mana.TrySpend(spell.ManaCost))
+            List<SpellDefinition> spells = SpellWheel.EnabledSpells;
+            if (spells.Count == 0)
+            {
+                return; // 全部OFF＝魔法なし
+            }
+
+            float totalCost = 0f;
+            for (int i = 0; i < spells.Count; i++) totalCost += spells[i].ManaCost;
+            if (!mana.TrySpend(totalCost))
             {
                 mana.NotifyInsufficient();
                 return;
@@ -64,13 +73,22 @@ namespace KazGame.Magic
 
             if (MagicSettings.CastDelay <= 0f)
             {
-                Cast(spell);
+                CastAll(spells);
             }
             else
             {
                 pending = true;
                 pendingTimer = MagicSettings.CastDelay;
-                pendingSpell = spell;
+                pendingSpells = spells;
+            }
+        }
+
+        private void CastAll(List<SpellDefinition> spells)
+        {
+            if (spells == null) return;
+            for (int i = 0; i < spells.Count; i++)
+            {
+                Cast(spells[i]);
             }
         }
 

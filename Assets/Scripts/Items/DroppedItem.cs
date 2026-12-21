@@ -21,6 +21,7 @@ namespace KazGame.Items
         private Vector3 landPos;
         private float age;
         private float phase;
+        private float rescueTimer;
 
         public static void ResetStatics()
         {
@@ -90,6 +91,19 @@ namespace KazGame.Items
             else
             {
                 transform.position = landPos;
+
+                // 万一壁に埋まっていたら、開けた床へ救出する（拾えない事故防止）
+                rescueTimer -= dt;
+                if (rescueTimer <= 0f)
+                {
+                    rescueTimer = 0.5f;
+                    Vector3 hover = landPos + Vector3.up * ItemSettings.HoverHeight;
+                    if (!DropSystem.IsClear(hover))
+                    {
+                        landPos = DropSystem.FindClearLand(landPos, landPos);
+                        transform.position = landPos;
+                    }
+                }
             }
 
             if (visual != null)

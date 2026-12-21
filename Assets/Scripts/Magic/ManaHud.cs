@@ -3,7 +3,7 @@ using UnityEngine;
 namespace KazGame.Magic
 {
     /// <summary>
-    /// 画面左下のMPバー（ドット調、OnGUI）。バーの右に選択中の魔法を小さく表示する。
+    /// 画面左下のMPバー（ドット調、OnGUI）。バーの右にONの魔法アイコンと合計消費を表示する。
     /// MP不足で発動に失敗したときは赤く点滅する。
     /// </summary>
     public sealed class ManaHud : MonoBehaviour
@@ -104,16 +104,32 @@ namespace KazGame.Magic
 
         private static void DrawSelectedSpell(ManaPool mana, float x, float y, int u)
         {
-            SpellDefinition spell = SpellWheel.SelectedSpell;
-            bool affordable = mana.Has(spell.ManaCost);
-            Color tint = affordable ? spell.Color : new Color(0.55f, 0.55f, 0.6f);
+            var spells = SpellWheel.EnabledSpells;
+            float totalCost = SpellWheel.EnabledTotalCost;
+            bool affordable = mana.Has(totalCost);
 
-            PixelGui.Fill(x, y - u, 9f * u, 9f * u, new Color(0.03f, 0.04f, 0.1f));
-            PixelGui.Fill(x + u, y, 7f * u, 7f * u, new Color(0.1f, 0.12f, 0.22f));
-            PixelGui.Sprite(spell.Icon, x + u, y, u, tint);
+            if (spells.Count == 0)
+            {
+                PixelGui.Text("MAGIC OFF", x, y + u, u, new Color(0.6f, 0.6f, 0.65f), true);
+                return;
+            }
 
-            string label = spell.EnglishName + " -" + Mathf.RoundToInt(spell.ManaCost);
-            PixelGui.Text(label, x + 11f * u, y + u, u, tint, true);
+            // ONの魔法アイコンを横に並べる
+            for (int i = 0; i < spells.Count; i++)
+            {
+                SpellDefinition spell = spells[i];
+                Color tint = affordable ? spell.Color : new Color(0.55f, 0.55f, 0.6f);
+                float ix = x + i * 10f * u;
+                PixelGui.Fill(ix, y - u, 9f * u, 9f * u, new Color(0.03f, 0.04f, 0.1f));
+                PixelGui.Fill(ix + u, y, 7f * u, 7f * u, new Color(0.1f, 0.12f, 0.22f));
+                PixelGui.Sprite(spell.Icon, ix + u, y, u, tint);
+            }
+
+            string label = spells.Count == 1
+                ? spells[0].EnglishName + " -" + Mathf.RoundToInt(totalCost)
+                : "x" + spells.Count + " -" + Mathf.RoundToInt(totalCost);
+            Color labelColor = affordable ? Color.white : new Color(0.55f, 0.55f, 0.6f);
+            PixelGui.Text(label, x + spells.Count * 10f * u + u, y + u, u, labelColor, true);
         }
     }
 }

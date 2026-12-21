@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -5,7 +6,10 @@ namespace KazGame.Magic
 {
     /// <summary>
     /// スペルホイール。Q または右クリックの長押しで円形メニューを表示し、
-    /// マウスの移動量（仮想ポインタ）で魔法を選び、離すと確定する。
+    /// マウスの移動量（仮想ポインタ）で魔法を選び、離すとその魔法のON/OFFを切り替える。
+    /// 複数の魔法を同時にONにでき、振るとONの魔法が全部発動する（MPは合計消費）。
+    /// ホイール表示中に左クリックでも即トグルできる（開いたまま複数切り替え可能）。
+    /// 使える魔法が1つだけのときは従来どおり常時ON（トグルで消えない）。
     /// 押している間は PlayerLook を（型名で探して）無効化し、視点移動を止める。カーソルはロックしたまま。
     /// </summary>
     [DefaultExecutionOrder(-200)]
@@ -37,6 +41,63 @@ namespace KazGame.Magic
         private static SpellKind selectedKind = SpellKind.Fireball;
         private static int syncedVersion = -1;
 
+        /// <summary>ONになっている魔法の種類。複数同時ON可。</summary>
+        private static readonly HashSet<SpellKind> enabledKinds = new HashSet<SpellKind>();
+        private static bool enabledInitialized;
+
+        /// <summary>その魔法がONか。</summary>
+        public static bool IsEnabled(SpellDefinition spell)
+        {
+            SyncSelection();
+            return spell != null && enabledKinds.Contains(spell.Kind);
+        }
+
+        /// <summary>ONの魔法一覧（ホイールの並び順）。</summary>
+        public static List<SpellDefinition> EnabledSpells
+        {
+            get
+            {
+                SyncSelection();
+                var result = new List<SpellDefinition>();
+                var list = WeaponSpellResolver.AvailableSpells;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (enabledKinds.Contains(list[i].Kind))
+                    {
+                        result.Add(list[i]);
+                    }
+                }
+                return result;
+            }
+        }
+
+        /// <summary>ONの魔法の合計MP消費。</summary>
+        public static float EnabledTotalCost
+        {
+            get
+            {
+                float total = 0f;
+                var spells = EnabledSpells;
+                for (int i = 0; i < spells.Count; i++) total += spells[i].ManaCost;
+                return total;
+            }
+        }
+
+        private static void ToggleKind(SpellKind kind)
+        {
+            var list = WeaponSpellResolver.AvailableSpells;
+            if (list.Count <= 1)
+            {
+                enabledKinds.Add(kind); // 1つだけなら常時ON（従来の単一選択）
+                return;
+            }
+            if (!enabledKinds.Remove(kind))
+            {
+                enabledKinds.Add(kind);
+            }
+            selectedKind = kind;
+        }
+
         // 一覧が変わったら、同じ魔法があれば選択を保ち、なければ先頭に戻す
         private static void SyncSelection()
         {
@@ -58,6 +119,25 @@ namespace KazGame.Magic
 
             SelectedIndex = index;
             selectedKind = list[index].Kind;
+
+            // 使えなくなった魔法はOFFにし、初回は選択中の魔法だけONにする
+            enabledKinds.RemoveWhere(kind =>
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].Kind == kind) return false;
+                }
+                return true;
+            });
+            if (!enabledInitialized)
+            {
+                enabledInitialized = true;
+                enabledKinds.Add(selectedKind);
+            }
+            if (list.Count <= 1)
+            {
+                enabledKinds.Add(list[0].Kind);
+            }
         }
 
         internal static void ResetStatics()
@@ -67,11 +147,14 @@ namespace KazGame.Magic
             SelectedIndex = 0;
             selectedKind = SpellKind.Fireball;
             syncedVersion = -1;
+            enabledKinds.Clear();
+            enabledInitialized = false;
         }
 
         private float holdTimer;
         private Vector2 pointer;
         private int hovered = -1;
+        private bool toggledThisHold;
         private float openAnim;
 
         private MonoBehaviour look;
@@ -158,6 +241,15 @@ namespace KazGame.Magic
 
                 UpdateHovered();
 
+                // 表示中に左クリックで即トグル（開いたまま複数切り替え）
+                if (IsOpen && hovered >= 0 && mouse != null && mouse.leftButton.wasPressedThisFrame)
+                {
+                    var list = WeaponSpellResolver.AvailableSpells;
+                    SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
+                    ToggleKind(list[SelectedIndex].Kind);
+                    toggledThisHold = true;
+                }
+
                 if (!IsOpen && holdTimer >= MagicSettings.WheelHoldDelay)
                 {
                     IsOpen = true;
@@ -178,6 +270,7 @@ namespace KazGame.Magic
             holdTimer = 0f;
             pointer = Vector2.zero;
             hovered = -1;
+            toggledThisHold = false;
 
             if (look == null)
             {
@@ -208,11 +301,11 @@ namespace KazGame.Magic
 
         private void EndHold(bool confirm)
         {
-            if (confirm && hovered >= 0)
+            if (confirm && hovered >= 0 && !toggledThisHold)
             {
                 var list = WeaponSpellResolver.AvailableSpells;
                 SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
-                selectedKind = list[SelectedIndex].Kind;
+                ToggleKind(list[SelectedIndex].Kind);
             }
 
             IsHolding = false;
@@ -383,8 +476,8 @@ namespace KazGame.Magic
             {
                 SpellDefinition spell = all[i];
                 bool isHover = i == hovered;
-                bool isCurrent = i == SelectedIndex;
-                float tint = isHover ? 0.85f : (isCurrent ? 0.35f : 0.15f);
+                bool isOn = enabledKinds.Contains(spell.Kind);
+                float tint = isHover ? 0.85f : (isOn ? 0.55f : 0.08f);
                 Color fill = Color.Lerp(dark, new Color(spell.Color.r, spell.Color.g, spell.Color.b, 0.95f * ease), tint);
                 PixelGui.Tex(new Rect(cx - radius, cy - radius, radius * 2f, radius * 2f), sectorTextures[i], fill);
 
@@ -393,7 +486,9 @@ namespace KazGame.Magic
                 float iconScale = 2f * u;
                 float ix = cx + Mathf.Sin(rad) * iconRadius - 3.5f * iconScale;
                 float iy = cy - Mathf.Cos(rad) * iconRadius - 3.5f * iconScale;
-                Color iconColor = isHover ? Color.white : new Color(spell.Color.r, spell.Color.g, spell.Color.b, 0.9f * ease);
+                Color iconColor = isHover ? Color.white
+                    : isOn ? new Color(spell.Color.r, spell.Color.g, spell.Color.b, 0.95f * ease)
+                    : new Color(0.45f, 0.45f, 0.5f, 0.55f * ease); // OFFはグレーで薄く
                 PixelGui.Sprite(spell.Icon, ix + u, iy + u, iconScale, new Color(0f, 0f, 0f, 0.5f * ease));
                 PixelGui.Sprite(spell.Icon, ix, iy, iconScale, iconColor);
             }
@@ -420,8 +515,17 @@ namespace KazGame.Magic
                 new Color(shownSpell.Color.r, shownSpell.Color.g, shownSpell.Color.b, ease), true);
 
             ManaPool mana = ManaPool.Instance;
-            bool affordable = mana == null || mana.Has(shownSpell.ManaCost);
-            string costText = "MP " + Mathf.RoundToInt(shownSpell.ManaCost);
+            bool shownOn = enabledKinds.Contains(shownSpell.Kind);
+            string stateText = shownOn ? "ON" : "OFF";
+            int stateScale = Mathf.Max(1, u * 3 / 4);
+            float stateWidth = PixelGui.TextWidth(stateText, stateScale);
+            PixelGui.Text(stateText, cx - stateWidth * 0.5f, cy + 9f * u, stateScale,
+                shownOn ? new Color(0.45f, 1f, 0.55f, ease) : new Color(0.7f, 0.7f, 0.75f, ease), true);
+
+            float totalCost = EnabledTotalCost;
+            bool affordable = mana == null || mana.Has(totalCost);
+            string costText = "MP " + Mathf.RoundToInt(shownSpell.ManaCost)
+                + " / ALL " + Mathf.RoundToInt(totalCost);
             int costScale = Mathf.Max(1, u * 3 / 4);
             float costWidth = PixelGui.TextWidth(costText, costScale);
             Color costColor = affordable ? new Color(0.6f, 0.82f, 1f, ease) : new Color(1f, 0.35f, 0.3f, ease);

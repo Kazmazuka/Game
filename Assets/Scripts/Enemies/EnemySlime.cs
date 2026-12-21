@@ -15,6 +15,7 @@ namespace KazGame.Enemies
         public float attackCooldown = 1.2f;
 
         private float hp;
+        private bool dead;
         private Transform player;
         private Transform visual;
         private float hopPhase;
@@ -336,9 +337,12 @@ namespace KazGame.Enemies
             }
             Debug.Log("スライムに" + amount + "ダメージ 残りHP " + hp);
             SpawnHitBurst();
-            if (hp <= 0f)
+            if (hp <= 0f && !dead)
             {
+                dead = true;
                 KazGame.Items.DropSystem.SpawnDrop(transform.position);
+                if (KazGame.Magic.ManaPool.Instance != null)
+                    KazGame.Magic.ManaPool.Instance.Restore(8f); // 撃破でMP小回復
                 Destroy(gameObject);
             }
         }

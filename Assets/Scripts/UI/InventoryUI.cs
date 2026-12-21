@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 namespace KazGame.UI
 {
     /// <summary>
-    /// Tab で開閉するインベントリ（OnGUI描画）。所持品をアイコン＋名前＋★で一覧し、
+    /// E／Tab で開閉するインベントリ（OnGUI描画）。所持品をアイコン＋名前＋★で一覧し、
     /// クリック/Enterで武器を装備中にする。入力は Input System のみ（マウスの当たり判定も自前計算）。
     ///
     /// カーソル: 開いている間は既存の CursorLockController を一時的に無効化してカーソルを解放する
@@ -165,7 +165,9 @@ namespace KazGame.UI
 
             if (!IsOpen)
             {
-                if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
+                // E（メイン）またはTabで開く。鍛冶UI等でカーソル解放中は開かない
+                if (keyboard != null && Cursor.lockState == CursorLockMode.Locked
+                    && (keyboard.eKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame))
                 {
                     Open();
                 }
@@ -174,7 +176,7 @@ namespace KazGame.UI
 
             if (keyboard != null)
             {
-                if (keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                if (keyboard.eKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
                 {
                     Close();
                     return;

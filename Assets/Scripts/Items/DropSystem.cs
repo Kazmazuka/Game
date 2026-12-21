@@ -6,9 +6,13 @@ namespace KazGame.Items
     /// <summary>
     /// 敵撃破時のドロップ生成。EnemySlime.TakeDamage の hp&lt;=0 分岐から
     /// <c>KazGame.Items.DropSystem.SpawnDrop(transform.position);</c> を1行呼ぶだけで使える。
+    /// 着地点は壁コライダー内にならないよう検証し、塞がっていたら
+    /// プレイヤー方向・周囲の開けた床へ寄せる（壁の中で拾えなくなる事故防止）。
     /// </summary>
     public static class DropSystem
     {
+        private const float ClearRadius = 0.35f;
+
         /// <summary>抽選して1〜2個ドロップする。</summary>
         public static void SpawnDrop(Vector3 position)
         {
@@ -38,7 +42,6 @@ namespace KazGame.Items
                 return null;
             }
 
-            Vector3 start = position + Vector3.up * 0.4f;
             Vector3 flat = position + offset;
 
             // 壁の向こうに落とさない
@@ -48,12 +51,87 @@ namespace KazGame.Items
                 flat = position;
             }
 
-            Vector3 land = new Vector3(flat.x, FindGroundY(flat), flat.z);
+            Vector3 land = FindClearLand(flat, position);
+            // 出現位置（敵のいた場所）が壁内なら、着地点の真上から出す
+            Vector3 start = position + Vector3.up * 0.4f;
+            if (!IsClear(start))
+            {
+                start = land + Vector3.up * 0.4f;
+            }
 
             GameObject go = new GameObject("Drop_" + item.Id);
             DroppedItem drop = go.AddComponent<DroppedItem>();
             drop.Init(item, start, land);
             return drop;
+        }
+
+        /// <summary>
+        /// desired が壁内なら、origin（敵の位置）→プレイヤー方向と周囲のリング状候補から
+        /// 最初に見つかった開けた床を返す。DroppedItem の埋没救出にも使う。
+        /// </summary>
+        public static Vector3 FindClearLand(Vector3 desired, Vector3 origin)
+        {
+            Vector3 land = new Vector3(desired.x, FindGroundY(desired), desired.z);
+            if (IsClear(land + Vector3.up * ItemSettings.HoverHeight))
+            {
+                return land;
+            }
+
+            // プレイヤー方向へ少しずつ寄せる（拾える側へ出す）
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                Vector3 toPlayer = cam.transform.position - origin;
+                toPlayer.y = 0f;
+                if (toPlayer.sqrMagnitude > 0.01f)
+                {
+                    toPlayer.Normalize();
+                    for (float d = 0.4f; d <= 2.4f; d += 0.4f)
+                    {
+                        Vector3 cand = origin + toPlayer * d;
+                        Vector3 candLand = new Vector3(cand.x, FindGroundY(cand), cand.z);
+                        if (IsClear(candLand + Vector3.up * ItemSettings.HoverHeight))
+                        {
+                            return candLand;
+                        }
+                    }
+                }
+            }
+
+            // 周囲リング状に開けた場所を探す
+            for (float radius = 0.5f; radius <= 2.5f; radius += 0.5f)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    float angle = i * Mathf.PI * 0.25f + radius;
+                    Vector3 cand = desired + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                    Vector3 candLand = new Vector3(cand.x, FindGroundY(cand), cand.z);
+                    if (IsClear(candLand + Vector3.up * ItemSettings.HoverHeight))
+                    {
+                        return candLand;
+                    }
+                }
+            }
+
+            return land; // 見つからなければ元の場所（救出側で再試行される）
+        }
+
+        /// <summary>その点が壁等のソリッドコライダーに埋まっていないか。</summary>
+        public static bool IsClear(Vector3 point)
+        {
+            Collider[] hits = Physics.OverlapSphere(point, ClearRadius,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i];
+                if (col.GetComponentInParent<CharacterController>() != null) continue;
+                if (col.GetComponentInParent<EnemySlime>() != null) continue;
+                if (col.GetComponentInParent<DroppedItem>() != null) continue;
+                // 床は下にあるだけなら埋没ではない（中心より十分下の面は無視）
+                if (col.bounds.max.y < point.y - ClearRadius * 0.5f) continue;
+                return false;
+            }
+            return true;
         }
 
         // 真下の地面の高さ。スライム自身・プレイヤーのコライダーは無視する。
@@ -68,6 +146,10 @@ namespace KazGame.Items
                 if (col.GetComponentInParent<EnemySlime>() != null || col.GetComponentInParent<CharacterController>() != null)
                 {
                     continue;
+                }
+                if (hits[i].normal.y < 0.5f)
+                {
+                    continue; // 壁の側面・天井裏は地面にしない
                 }
                 if (hits[i].distance < best)
                 {

@@ -11,7 +11,8 @@ using UnityEngine.InputSystem;
 
 namespace KazGame.Forge
 {
-    /// <summary>鍛冶台の生成、Eでの操作、耐久消費、デバッグキー。シーン編集不要。</summary>
+    /// <summary>鍛冶台の生成、左クリックでの操作、耐久消費、デバッグキー。シーン編集不要。</summary>
+    [DefaultExecutionOrder(-800)]
     public class ForgeBootstrap : MonoBehaviour
     {
         private static readonly Vector3 AnvilPosition = new Vector3(3f, 0f, -14f);
@@ -63,7 +64,13 @@ namespace KazGame.Forge
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            if (aiming && kb.eKey.wasPressedThisFrame) ui.Open();
+            Mouse mouse = Mouse.current;
+            if (aiming && !InteractClick.ConsumedThisFrame
+                && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                InteractClick.Consume();
+                ui.Open();
+            }
             if (kb.f4Key.wasPressedThisFrame) GiveTestItems();
             if (kb.f5Key.wasPressedThisFrame && !dungeon && !ForgeUI.IsOpen && !InventoryUI.IsOpen)
             {
@@ -160,7 +167,7 @@ namespace KazGame.Forge
             if (ForgeUI.IsOpen) return;
             float cx = Screen.width * 0.5f;
             var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
-            if (aiming) GUI.Label(new Rect(cx - 150f, Screen.height * 0.5f + 30f, 300f, 34f), "[E] 鍛冶", style);
+            if (aiming) GUI.Label(new Rect(cx - 150f, Screen.height * 0.5f + 30f, 300f, 34f), "[左クリック] 鍛冶", style);
 
             PlayerInventory inv = PlayerInventory.Instance;
             ItemData w = inv != null ? inv.EquippedWeapon : null;

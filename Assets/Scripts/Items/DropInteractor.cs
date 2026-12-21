@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KazGame.Core;
 using KazGame.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -7,9 +8,11 @@ using UnityEngine.InputSystem;
 namespace KazGame.Items
 {
     /// <summary>
-    /// 照準（カメラ前方の太いレイ、既定3m）でドロップ品を狙い、Eで拾う。
-    /// 近くのドロップ品には常時ラベル（名前＋★）を出し、狙っているものは強調して「E: 拾う」を出す。
+    /// 照準（カメラ前方の太いレイ、既定3m）でドロップ品を狙い、左クリックで拾う。
+    /// 近くのドロップ品には常時ラベル（名前＋★）を出し、狙っているものは強調して拾うプロンプトを出す。
+    /// 左クリックはインタラクト優先：拾ったクリックでは剣を振らない（InteractClick）。
     /// </summary>
+    [DefaultExecutionOrder(-900)]
     public class DropInteractor : MonoBehaviour
     {
         private const float ToastSeconds = 2.5f;
@@ -57,9 +60,11 @@ namespace KazGame.Items
 
             Target = FindTarget(cam);
 
-            Keyboard keyboard = Keyboard.current;
-            if (Target != null && keyboard != null && keyboard.eKey.wasPressedThisFrame)
+            Mouse mouse = Mouse.current;
+            if (Target != null && !InteractClick.ConsumedThisFrame
+                && mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
+                InteractClick.Consume();
                 TryPickup(Target);
             }
         }
@@ -208,7 +213,7 @@ namespace KazGame.Items
             float starSize = ItemGui.StarSize(scale);
 
             string name = item.DisplayName;
-            string prompt = ItemSettings.T("[E] 拾う", "[E] Pick up");
+            string prompt = ItemSettings.T("[左クリック] 拾う", "[Click] Pick up");
 
             float nameW = ItemGui.Measure(name, fs).x;
             float starsW = ItemGui.StarsWidth(scale, item.Rarity);
