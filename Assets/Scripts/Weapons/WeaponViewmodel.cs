@@ -76,6 +76,8 @@ namespace KazGame.Weapons
         private bool swinging;
         private float swingTimer;
         private SlashTrail slashTrail;
+        // トレイルに最後に記録した振り下ろし進行度（-1 = 未記録）
+        private float lastTrailK = -1f;
 
         /// <summary>振り下ろし進行度 0～1（振り下ろし中以外は -1）。斬撃トレイル等の同期用。</summary>
         public float StrikeProgress { get; private set; } = -1f;
@@ -338,7 +340,7 @@ namespace KazGame.Weapons
                 swingOffset = Vector3.zero;
                 StrikeProgress = -1f;
                 RecoverProgress = -1f;
-                SetSlashTrail(0f, 0f);
+                ClearSlashTrail();
                 return;
             }
 
@@ -357,7 +359,7 @@ namespace KazGame.Weapons
                 swingOffset = Vector3.Lerp(Vector3.zero, windupOffset, k);
                 StrikeProgress = -1f;
                 RecoverProgress = -1f;
-                SetSlashTrail(0f, 0f); // 振りかぶり中は出さない
+                ClearSlashTrail(); // 振りかぶり中は出さない
             }
             else if (swingTimer < windup + strike)
             {
@@ -368,8 +370,8 @@ namespace KazGame.Weapons
                 swingOffset = Vector3.Lerp(windupOffset, strikeOffset, k);
                 StrikeProgress = k;
                 RecoverProgress = -1f;
-                // 振っている最中に、刃の動きに合わせて弧が掃く
-                SetSlashTrail(k, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.3f)));
+                // 振っている最中に、実際の刃の位置を記録して軌跡にする
+                RecordSlashTrail(k, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.3f)));
             }
             else if (swingTimer < windup + strike + recover)
             {
@@ -380,8 +382,11 @@ namespace KazGame.Weapons
                 swingOffset = Vector3.Lerp(strikeOffset, Vector3.zero, k);
                 StrikeProgress = -1f;
                 RecoverProgress = t;
-                // 振り終わった弧は飛ばず、その場で戻りの前半に消える
-                SetSlashTrail(1f, 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f)));
+                // 振り終わった軌跡は飛ばず、その場で戻りの前半に消える
+                if (slashTrail != null)
+                {
+                    slashTrail.SetAlpha(1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f)));
+                }
             }
             else
             {
@@ -390,20 +395,84 @@ namespace KazGame.Weapons
                 swingOffset = Vector3.zero;
                 StrikeProgress = -1f;
                 RecoverProgress = -1f;
-                SetSlashTrail(0f, 0f);
+                ClearSlashTrail();
             }
         }
 
-        private void SetSlashTrail(float progress, float alpha)
+        private bool EnsureSlashTrail()
         {
-            if (slashTrail == null)
+            if (slashTrail != null)
             {
-                if (transform.parent == null || alpha <= 0f) return;
-                var go = new GameObject("SlashTrail");
-                go.transform.SetParent(transform.parent, false);
-                slashTrail = go.AddComponent<SlashTrail>();
+                return true;
             }
-            slashTrail.SetTrail(progress, alpha);
+            if (transform.parent == null)
+            {
+                return false;
+            }
+            var go = new GameObject("SlashTrail");
+            go.transform.SetParent(transform.parent, false);
+            slashTrail = go.AddComponent<SlashTrail>();
+            return true;
+        }
+
+        private void ClearSlashTrail()
+        {
+            lastTrailK = -1f;
+            if (slashTrail != null)
+            {
+                slashTrail.ClearTrail();
+            }
+        }
+
+        /// <summary>
+        /// 振り下ろし進行度 k における刃の内側・刃先のカメラ空間座標。
+        /// 姿勢計算（ApplyPose）と同じ式で求めるので、トレイルが刃から離れない。
+        /// 実際の掃き方: 振りかぶりで刃先は画面右中段へ寄り、振り下ろしで
+        /// 右→中央→やや左下へ、奥へ進みながら反時計回りに掃く。
+        /// </summary>
+        private void BladeSegmentAt(float k, out Vector3 inner, out Vector3 tip)
+        {
+            Vector3 euler = Vector3.Lerp(windupEuler, strikeEuler, k);
+            Vector3 offset = Vector3.Lerp(windupOffset, strikeOffset, k);
+            Quaternion rot = Quaternion.Euler(euler) * Quaternion.Euler(restEuler)
+                * Quaternion.AngleAxis(bladeRoll, Vector3.up);
+            Vector3 origin = restPosition + offset;
+
+            // SwordMesh 子の実Transformを使う（ユーザーが調整した姿勢をそのまま反映）
+            Transform child = meshFilter.transform;
+            // メッシュ座標: 柄はピボット付近、刃先は対角の先（32px画像・pixelSize換算で約0.37m）
+            Vector3 gripMesh = new Vector3(-0.05f, -0.05f, 0f);
+            Vector3 tipMesh = new Vector3(0.365f, 0.365f, 0f);
+            Vector3 grip = origin + rot * (child.localPosition
+                + child.localRotation * Vector3.Scale(child.localScale, gripMesh));
+            tip = origin + rot * (child.localPosition
+                + child.localRotation * Vector3.Scale(child.localScale, tipMesh));
+            // トレイルの内縁は刃の中ほどから（柄まで引くと帯が太くなりすぎる）
+            inner = Vector3.Lerp(grip, tip, 0.4f);
+        }
+
+        /// <summary>
+        /// 振り下ろし中、刃の位置を細かく刻んでトレイルに記録する。
+        /// strike は0.10秒と短いので、フレーム間を補間して滑らかな帯にする。
+        /// </summary>
+        private void RecordSlashTrail(float k, float alpha)
+        {
+            if (meshFilter == null || !EnsureSlashTrail())
+            {
+                return;
+            }
+            float from = lastTrailK < 0f ? 0f : lastTrailK;
+            int steps = Mathf.Max(1, Mathf.CeilToInt((k - from) / 0.04f));
+            for (int i = lastTrailK < 0f ? 0 : 1; i <= steps; i++)
+            {
+                float sampleK = Mathf.Lerp(from, k, (float)i / steps);
+                Vector3 inner;
+                Vector3 tip;
+                BladeSegmentAt(sampleK, out inner, out tip);
+                slashTrail.AddSample(inner, tip);
+            }
+            lastTrailK = k;
+            slashTrail.SetAlpha(alpha);
         }
 
         private void UpdateSway(Vector2 lookDelta, float dt)
@@ -438,36 +507,28 @@ namespace KazGame.Weapons
 
     /// <summary>
     /// 振っている最中だけ出る斬撃トレイル（カメラ空間）。
-    /// 振り下ろしの進行度に合わせて三日月状の弧が刃の軌跡を掃き、
-    /// 振り終わったら飛ばずにその場で消える。WeaponViewmodel が毎フレーム駆動する。
+    /// 固定の弧ではなく、WeaponViewmodel が記録した実際の刃の位置履歴
+    /// （内縁＝刃の中ほど、外縁＝刃先）を帯状につないだもの。
+    /// そのため発生位置・掃く向き・角度は刃の動きと必ず一致する。
+    /// 振り終わったら飛ばずにその場で消える。
     /// </summary>
     public class SlashTrail : MonoBehaviour
     {
-        private const int Segments = 28;
-        private const float StartAngle = 100f; // 掃き始め（度）
-        private const float EndAngle = 20f;    // 掃き終わり（平均60°の向き）
-        private const float InnerRadius = 0.28f;
-        private const float OuterRadius = 0.78f;
-        private static readonly Vector3 Center = new Vector3(0.08f, -0.02f, 0.95f);
+        private const int MaxSamples = 48;
 
         private Mesh mesh;
         private MeshRenderer meshRenderer;
         private Material material;
-        private readonly Vector3[] vertices = new Vector3[(Segments + 1) * 2];
-        private readonly Color[] colors = new Color[(Segments + 1) * 2];
-        private readonly int[] triangles = new int[Segments * 6];
+        private readonly System.Collections.Generic.List<Vector3> inners =
+            new System.Collections.Generic.List<Vector3>();
+        private readonly System.Collections.Generic.List<Vector3> tips =
+            new System.Collections.Generic.List<Vector3>();
+        private float overallAlpha;
 
         private void Awake()
         {
             mesh = new Mesh { name = "SlashTrail" };
             mesh.MarkDynamic();
-            for (int i = 0; i < Segments; i++)
-            {
-                int v = i * 2;
-                int t = i * 6;
-                triangles[t] = v; triangles[t + 1] = v + 2; triangles[t + 2] = v + 1;
-                triangles[t + 3] = v + 1; triangles[t + 4] = v + 2; triangles[t + 5] = v + 3;
-            }
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
             var filter = gameObject.AddComponent<MeshFilter>();
             filter.sharedMesh = mesh;
@@ -478,7 +539,7 @@ namespace KazGame.Weapons
             meshRenderer.receiveShadows = false;
             meshRenderer.allowOcclusionWhenDynamic = false;
             meshRenderer.enabled = false;
-            transform.localPosition = Center;
+            transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
         }
 
@@ -488,32 +549,72 @@ namespace KazGame.Weapons
             if (material != null) Destroy(material);
         }
 
-        /// <param name="progress">振り下ろし進行度 0～1（ポーズと同じイージング済み）</param>
-        /// <param name="alpha">全体の濃さ 0～1</param>
-        public void SetTrail(float progress, float alpha)
+        public void ClearTrail()
         {
-            if (meshRenderer == null) return;
-            if (alpha <= 0.001f || progress <= 0.001f)
+            inners.Clear();
+            tips.Clear();
+            overallAlpha = 0f;
+            if (meshRenderer != null)
+            {
+                meshRenderer.enabled = false;
+            }
+        }
+
+        /// <summary>刃の位置を1点記録する（古い順に呼ばれる）。</summary>
+        public void AddSample(Vector3 inner, Vector3 tip)
+        {
+            inners.Add(inner);
+            tips.Add(tip);
+            if (inners.Count > MaxSamples)
+            {
+                inners.RemoveAt(0);
+                tips.RemoveAt(0);
+            }
+        }
+
+        /// <summary>全体の濃さ 0～1 を設定し、帯メッシュを作り直す。</summary>
+        public void SetAlpha(float alpha)
+        {
+            overallAlpha = Mathf.Clamp01(alpha);
+            Rebuild();
+        }
+
+        private void Rebuild()
+        {
+            if (meshRenderer == null)
+            {
+                return;
+            }
+            int count = inners.Count;
+            if (count < 2 || overallAlpha <= 0.001f)
             {
                 meshRenderer.enabled = false;
                 return;
             }
             meshRenderer.enabled = true;
-            float leadAngle = Mathf.Lerp(StartAngle, EndAngle, Mathf.Clamp01(progress));
-            for (int i = 0; i <= Segments; i++)
+
+            var vertices = new Vector3[count * 2];
+            var colors = new Color[count * 2];
+            var triangles = new int[(count - 1) * 6];
+            for (int i = 0; i < count; i++)
             {
-                float f = (float)i / Segments; // 0=掃き始め(古い) 1=刃先側(新しい)
-                float angle = Mathf.Lerp(StartAngle, leadAngle, f) * Mathf.Deg2Rad;
-                Vector3 dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                // 両端を細くして三日月らしく
-                float taper = Mathf.Sin(Mathf.Clamp01(f * 1.15f) * Mathf.PI * 0.5f);
-                float inner = Mathf.Lerp(OuterRadius, InnerRadius, taper);
-                vertices[i * 2] = dir * inner;
-                vertices[i * 2 + 1] = dir * OuterRadius;
-                float a = Mathf.Pow(f, 1.5f) * 0.55f * alpha;
+                float f = (float)i / (count - 1); // 0=掃き始め(古い) 1=刃先側(新しい)
+                // 尾（古い端）は内縁を刃先へ寄せて尖らせ、三日月らしくする
+                float taper = Mathf.Sin(Mathf.Clamp01(f * 1.3f) * Mathf.PI * 0.5f);
+                vertices[i * 2] = Vector3.Lerp(tips[i], inners[i], taper);
+                vertices[i * 2 + 1] = tips[i];
+                float a = Mathf.Pow(f, 1.5f) * 0.55f * overallAlpha;
                 colors[i * 2] = new Color(0.8f, 0.92f, 1f, a * 0.35f);
                 colors[i * 2 + 1] = new Color(0.8f, 0.92f, 1f, a);
             }
+            for (int i = 0; i < count - 1; i++)
+            {
+                int v = i * 2;
+                int t = i * 6;
+                triangles[t] = v; triangles[t + 1] = v + 2; triangles[t + 2] = v + 1;
+                triangles[t + 3] = v + 1; triangles[t + 4] = v + 2; triangles[t + 5] = v + 3;
+            }
+            mesh.Clear();
             mesh.vertices = vertices;
             mesh.colors = colors;
             mesh.triangles = triangles;
