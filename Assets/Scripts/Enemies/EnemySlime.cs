@@ -218,6 +218,7 @@ namespace KazGame.Enemies
 
         private void OnPlayerSwing()
         {
+            if (this == null) return;
             if (player == null) return;
             Vector3 to = transform.position - player.position;
             to.y = 0f;
