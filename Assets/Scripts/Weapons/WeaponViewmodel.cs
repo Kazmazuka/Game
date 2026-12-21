@@ -1,4 +1,5 @@
 using KazGame.Core;
+using KazGame.Items;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -65,6 +66,10 @@ namespace KazGame.Weapons
 
         private Mesh mesh;
         private Material material;
+        private MeshFilter meshFilter;
+        // 現在表示中の武器（null = 未装備時の協力者剣）。装備変更で作り直す。
+        private ItemData shownWeapon;
+        private string shownKey;
         private bool attached;
         private bool lockedLastFrame;
 
@@ -105,6 +110,7 @@ namespace KazGame.Weapons
             }
 
             instance = this;
+            PlayerInventory.Changed += OnInventoryChanged;
             if (Camera.main != null)
             {
                 Camera.main.nearClipPlane = 0.01f;
@@ -114,6 +120,7 @@ namespace KazGame.Weapons
 
         private void OnDestroy()
         {
+            PlayerInventory.Changed -= OnInventoryChanged;
             if (instance == this)
             {
                 instance = null;
@@ -168,7 +175,7 @@ namespace KazGame.Weapons
             meshObject.transform.localPosition = new Vector3(-0.13f, 0.08f, -0.22f);
             meshObject.transform.localRotation = Quaternion.Euler(-10.847f, -106.752f, 39.322f);
             meshObject.transform.localScale = new Vector3(0.6f, 0.6f, 1.25f);
-            MeshFilter meshFilter = meshObject.AddComponent<MeshFilter>();
+            meshFilter = meshObject.AddComponent<MeshFilter>();
             MeshRenderer meshRenderer = meshObject.AddComponent<MeshRenderer>();
             meshFilter.sharedMesh = mesh;
             meshRenderer.sharedMaterial = material;
@@ -177,6 +184,59 @@ namespace KazGame.Weapons
             meshRenderer.allowOcclusionWhenDynamic = false;
             meshRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            RefreshEquippedVisual();
+        }
+
+        private void OnInventoryChanged()
+        {
+            RefreshEquippedVisual();
+        }
+
+        /// <summary>
+        /// 装備中の武器に合わせて手元の見た目を作り直す。
+        /// 未装備なら協力者の剣、装備中ならその武器のアイコン（種類×★で色・形が変わる）を
+        /// 押し出したメッシュ。姿勢（SwordMeshのTransform）は一切触らない。
+        /// </summary>
+        private void RefreshEquippedVisual()
+        {
+            if (meshFilter == null)
+            {
+                return;
+            }
+            PlayerInventory inventory = PlayerInventory.Instance;
+            ItemData equipped = inventory != null ? inventory.EquippedWeapon : null;
+            string key = equipped == null ? null
+                : equipped.Id + "|" + equipped.IconKind + "|" + equipped.Rarity;
+            if (equipped == shownWeapon && key == shownKey)
+            {
+                return;
+            }
+
+            Mesh newMesh;
+            if (equipped == null)
+            {
+                Texture2D sword = SwordTextureData.Create();
+                newMesh = PixelExtrudeMesh.Build(sword, pixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
+                if (sword != null) Destroy(sword);
+            }
+            else
+            {
+                Texture2D icon = ItemIconFactory.GetTexture(equipped);
+                // アイコンは16x16（協力者剣は32x32）なのでピクセルを倍にして同じ実寸にする
+                float iconPixelSize = pixelSize * 32f / Mathf.Max(1, icon != null ? icon.width : 16);
+                newMesh = PixelExtrudeMesh.Build(icon, iconPixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
+            }
+            if (newMesh == null)
+            {
+                return; // 失敗時は今の見た目を維持
+            }
+            newMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
+            Mesh old = mesh;
+            mesh = newMesh;
+            meshFilter.sharedMesh = mesh;
+            if (old != null) Destroy(old);
+            shownWeapon = equipped;
+            shownKey = key;
         }
 
         private static Material CreateMaterial()
@@ -220,6 +280,7 @@ namespace KazGame.Weapons
 
         private void Update()
         {
+            RefreshEquippedVisual();
             if (!AttachToCamera())
             {
                 return;

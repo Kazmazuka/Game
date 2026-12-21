@@ -31,8 +31,8 @@ namespace KazGame.Dungeon
         // 実寸は「40mの壁一面に256px、6mの高さに64px」＝レンガ約1.25m×0.375m。
         // ここを9mにするとレンガ幅0.28mになり、旧ダンジョン（0.5m）より小さくなってしまう。
         // そのため横36m（レンガ約1.1m幅）・縦6m（壁高でちょうど1周、レンガ高0.375m）にする。
-        const float WallTextureMetersX = 36f;
-        const float WallTextureMetersY = 6f;
+        const float WallTextureMetersX = 54f;
+        const float WallTextureMetersY = 9f;
         // 凸凹メッシュの解像度。1=原寸256x64（ピクセル約0.14m、承認時の約0.16mと同等）。
         // 重い場合は2にすると2x2最暗ピクセルで128x32になる（目地・ひび・穴は残る）。
         const int WallReliefDownsample = 1;
@@ -316,15 +316,15 @@ namespace KazGame.Dungeon
         }
 
         /// <summary>
-        /// 壁ラン1枚分のテクスチャ。横は WallTextureMetersX(36m) で1周、縦は
-        /// WallTextureMetersY(6m=壁高) で1周。ワールド座標基準なのでランをまたいでも
+        /// 壁ラン1枚分のテクスチャ。横は WallTextureMetersX(54m) で1周、縦は
+        /// WallTextureMetersY(9m) で1周。ワールド座標基準なのでランをまたいでも
         /// 模様が連続し、同じ一定パターンの繰り返しに見えない。
         /// </summary>
         static Texture2D MakeWallTexture(Color32[] src, int sw, int sh,
                                          float length, float startAlong, float dirSign)
         {
-            float pixelsPerMeterX = sw / WallTextureMetersX;          // 256px / 36m ≒ 7.1px/m
-            float pixelsPerMeterY = sh / WallTextureMetersY;        // 64px / 6m ≒ 10.7px/m
+            float pixelsPerMeterX = sw / WallTextureMetersX;          // 256px / 54m ≒ 4.7px/m
+            float pixelsPerMeterY = sh / WallTextureMetersY;        // 64px / 9m ≒ 7.1px/m
             int wPx = Mathf.Max(1, Mathf.RoundToInt(length * pixelsPerMeterX));
             int hPx = Mathf.Max(1, Mathf.RoundToInt(WallHeight * pixelsPerMeterY));
             Color32[] px = new Color32[wPx * hPx];
