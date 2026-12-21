@@ -29,9 +29,35 @@ namespace KazGame.Magic
         {
             get
             {
-                SpellDefinition[] all = SpellLibrary.All;
-                return all[Mathf.Clamp(SelectedIndex, 0, all.Length - 1)];
+                SyncSelection();
+                return WeaponSpellResolver.AvailableSpells[SelectedIndex];
             }
+        }
+
+        private static SpellKind selectedKind = SpellKind.Fireball;
+        private static int syncedVersion = -1;
+
+        // 一覧が変わったら、同じ魔法があれば選択を保ち、なければ先頭に戻す
+        private static void SyncSelection()
+        {
+            var list = WeaponSpellResolver.AvailableSpells;
+            if (syncedVersion == WeaponSpellResolver.Version)
+            {
+                return;
+            }
+
+            syncedVersion = WeaponSpellResolver.Version;
+            int index = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Kind == selectedKind)
+                {
+                    index = i;
+                }
+            }
+
+            SelectedIndex = index;
+            selectedKind = list[index].Kind;
         }
 
         internal static void ResetStatics()
@@ -39,6 +65,8 @@ namespace KazGame.Magic
             IsOpen = false;
             IsHolding = false;
             SelectedIndex = 0;
+            selectedKind = SpellKind.Fireball;
+            syncedVersion = -1;
         }
 
         private float holdTimer;
@@ -94,6 +122,7 @@ namespace KazGame.Magic
 
         private void Update()
         {
+            EnsureWheel();
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
             bool locked = Cursor.lockState == CursorLockMode.Locked;
@@ -181,7 +210,9 @@ namespace KazGame.Magic
         {
             if (confirm && hovered >= 0)
             {
-                SelectedIndex = hovered;
+                var list = WeaponSpellResolver.AvailableSpells;
+                SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
+                selectedKind = list[SelectedIndex].Kind;
             }
 
             IsHolding = false;
@@ -230,7 +261,7 @@ namespace KazGame.Magic
                 return;
             }
 
-            int count = SpellLibrary.All.Length;
+            int count = WeaponSpellResolver.AvailableSpells.Count;
             float step = 360f / count;
             float angle = Mathf.Atan2(pointer.x, pointer.y) * Mathf.Rad2Deg; // 上=0°、時計回り
             if (angle < 0f)
@@ -245,9 +276,32 @@ namespace KazGame.Magic
         // 描画
         // ------------------------------------------------------------------
 
+        private void EnsureWheel()
+        {
+            SyncSelection();
+            int count = WeaponSpellResolver.AvailableSpells.Count;
+            if (sectorTextures != null && sectorTextures.Length == count)
+            {
+                return;
+            }
+
+            if (sectorTextures != null)
+            {
+                for (int i = 0; i < sectorTextures.Length; i++)
+                {
+                    Destroy(sectorTextures[i]);
+                }
+
+                Destroy(discTexture);
+            }
+
+            hovered = -1;
+            BuildTextures();
+        }
+
         private void BuildTextures()
         {
-            int count = SpellLibrary.All.Length;
+            int count = WeaponSpellResolver.AvailableSpells.Count;
             float step = 360f / count;
             float half = count <= 1 ? 180f : step * 0.5f - SectorGapDegrees;
 
@@ -303,8 +357,9 @@ namespace KazGame.Magic
                 return;
             }
 
-            SpellDefinition[] all = SpellLibrary.All;
-            int count = all.Length;
+            EnsureWheel();
+            var all = WeaponSpellResolver.AvailableSpells;
+            int count = all.Count;
             float step = 360f / count;
 
             int u = PixelGui.Px;

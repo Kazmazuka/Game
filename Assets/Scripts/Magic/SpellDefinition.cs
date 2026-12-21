@@ -7,7 +7,9 @@ namespace KazGame.Magic
     {
         Fireball,
         IceLance,
-        Lightning
+        Lightning,
+        GaleBlade,
+        RockBullet
     }
 
     /// <summary>魔法1種のデータ。</summary>
@@ -111,6 +113,54 @@ namespace KazGame.Magic
                     "...##..",
                     "..##...",
                     ".#....."
+                }
+            },
+            new SpellDefinition
+            {
+                Kind = SpellKind.GaleBlade,
+                JapaneseName = "風刃",
+                EnglishName = "GALE BLADE",
+                ManaCost = 5f,
+                Damage = 18f,
+                DamageType = DamageType.Wind,
+                Color = new Color(0.55f, 1f, 0.7f),
+                Speed = 45f,
+                Lifetime = 1.5f,
+                Radius = 0.3f,
+                Icon = new string[]
+                {
+                    "..####.",
+                    "....###",
+                    ".....##",
+                    ".....##",
+                    ".....##",
+                    "....###",
+                    "..####."
+                }
+            },
+            new SpellDefinition
+            {
+                Kind = SpellKind.RockBullet,
+                JapaneseName = "岩弾",
+                EnglishName = "ROCK BULLET",
+                ManaCost = 22f,
+                Damage = 45f,
+                DamageType = DamageType.Earth,
+                Color = new Color(0.75f, 0.55f, 0.32f),
+                Speed = 14f,
+                Lifetime = 3.5f,
+                Radius = 0.35f,
+                SplashRadius = 2.5f,
+                SplashFactor = 0.6f,
+                Icon = new string[]
+                {
+                    "..###..",
+                    ".#####.",
+                    "###.###",
+                    "#######",
+                    "##.####",
+                    ".#####.",
+                    "..###.."
                 }
             }
         };

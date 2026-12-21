@@ -63,6 +63,11 @@ namespace KazGame.Magic
             direction = dir.normalized;
             ignoreRoot = ignore;
 
+            if (NewSpellFx.TryBuild(spell.Kind, transform))
+            {
+                return;
+            }
+
             if (spell.Kind == SpellKind.Fireball)
             {
                 BuildFireball();
@@ -150,6 +155,11 @@ namespace KazGame.Magic
 
         private void SpawnTrail()
         {
+            if (NewSpellFx.TryTrail(spell.Kind, transform.position))
+            {
+                return;
+            }
+
             if (spell.Kind == SpellKind.Fireball)
             {
                 VoxelFx.Burst(transform.position, FireTrail, 1, 0.8f, 0.15f, 0.35f, -1.5f, FxBlend.Opaque, Vector3.zero);
@@ -177,6 +187,12 @@ namespace KazGame.Magic
             if (spell.SplashRadius > 0f)
             {
                 ApplySplash(point, direct, source);
+            }
+
+            if (NewSpellFx.TryImpact(spell.Kind, point, normal))
+            {
+                Destroy(gameObject);
+                return;
             }
 
             Vector3 fxPoint = point + normal * 0.1f;
@@ -228,6 +244,12 @@ namespace KazGame.Magic
         private void Fizzle()
         {
             finished = true;
+            if (NewSpellFx.TryTrail(spell.Kind, transform.position))
+            {
+                Destroy(gameObject);
+                return;
+            }
+
             Color[] palette = spell.Kind == SpellKind.Fireball ? FireBurst : IceBurst;
             VoxelFx.Burst(transform.position, palette, 6, 2.5f, 0.1f, 0.35f, 2f, FxBlend.Opaque, Vector3.zero);
             Destroy(gameObject);

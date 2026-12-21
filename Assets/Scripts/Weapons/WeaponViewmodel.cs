@@ -250,6 +250,11 @@ namespace KazGame.Weapons
 
         private void StartSwing()
         {
+            if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing())
+            {
+                return;
+            }
+
             swinging = true;
             swingTimer = 0f;
             if (SwingStarted != null)

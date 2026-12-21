@@ -6,7 +6,7 @@ using KazGame.Weapons;
 namespace KazGame.Enemies
 {
     // スライム（model.bbmodel埋め込み）。跳ねながら近づいて体当たり攻撃する。
-    public class EnemySlime : MonoBehaviour
+    public class EnemySlime : MonoBehaviour, KazGame.Core.IDamageable
     {
         public float maxHp = 100f;
         public float moveSpeed = 2.2f;
@@ -201,6 +201,7 @@ namespace KazGame.Enemies
             {
                 attackTimer = attackCooldown;
                 Debug.Log("スライムの攻撃！ " + attackDamage + "ダメージ");
+                global::KazGame.Player.PlayerHealth.DamagePlayer(attackDamage);
             }
             if (flashTimer > 0f)
             {
@@ -224,7 +225,7 @@ namespace KazGame.Enemies
             Vector3 forward = Camera.main != null ? Camera.main.transform.forward : player.forward;
             forward.y = 0f;
             if (Vector3.Angle(forward, to) > 60f) return;
-            TakeDamage(34f);
+            TakeDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage);
         }
 
         private void SpawnHitBurst()
@@ -246,6 +247,11 @@ namespace KazGame.Enemies
             }
         }
 
+        public void TakeDamage(KazGame.Core.DamageInfo info)
+        {
+            TakeDamage(info.Amount);
+        }
+
         public void TakeDamage(float amount)
         {
             hp -= amount;
@@ -258,6 +264,7 @@ namespace KazGame.Enemies
             SpawnHitBurst();
             if (hp <= 0f)
             {
+                KazGame.Items.DropSystem.SpawnDrop(transform.position);
                 Destroy(gameObject);
             }
         }

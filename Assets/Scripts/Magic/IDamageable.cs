@@ -8,7 +8,9 @@ namespace KazGame.Core
         Physical,
         Fire,
         Ice,
-        Lightning
+        Lightning,
+        Wind,
+        Earth
     }
 
     /// <summary>1回のダメージ情報。</summary>
