@@ -16,8 +16,6 @@ namespace KazGame.Enemies
 {
     public abstract class EnemyBase : MonoBehaviour, IDamageable
     {
-        public const float SwingRange = 3.2f;       // スライムと同じ剣の間合い
-        public const float SwingAngle = 60f;
         const float SenseInterval = 0.15f;
         const float MemoryTime = 4f;                // 見失ってから追跡を続ける秒数
         const float ReactionTime = 0.4f;            // 発見してから動き出すまで
@@ -342,8 +340,8 @@ namespace KazGame.Enemies
             Camera cam = Camera.main;
             Transform eye = cam != null ? cam.transform : playerTf;
             Vector3 to = Flat(transform.position - playerTf.position);
-            if (to.magnitude > SwingRange) return;
-            if (Vector3.Angle(Flat(eye.forward), to) > SwingAngle) return;
+            if (to.magnitude > WeaponSpellResolver.SwingReach) return;
+            if (Vector3.Angle(Flat(eye.forward), to) > WeaponSpellResolver.SwingHalfAngle) return;
             if (!LineClear(eye.position, Center)) return; // 壁越しには当たらない
             TakeDamage(new DamageInfo(WeaponSpellResolver.SwingMeleeDamage, DamageType.Physical,
                 Center, to.normalized, playerTf.gameObject));

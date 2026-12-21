@@ -31,6 +31,30 @@ namespace KazGame.Items
         public System.Collections.Generic.List<string> AttachedSpells =
             new System.Collections.Generic.List<string>();
 
+        /// <summary>接頭辞・接尾辞による魔法の消費MP倍率（個体値）。</summary>
+        public float MpCostMult = 1f;
+        /// <summary>付いた接頭辞・接尾辞の効果説明（インベントリ表示用）。</summary>
+        public readonly System.Collections.Generic.List<string> AffixLinesJa =
+            new System.Collections.Generic.List<string>();
+        public readonly System.Collections.Generic.List<string> AffixLinesEn =
+            new System.Collections.Generic.List<string>();
+
+        public System.Collections.Generic.List<string> AffixLines
+        {
+            get { return ItemSettings.UseJapanese ? AffixLinesJa : AffixLinesEn; }
+        }
+
+        public WeaponClass Class
+        {
+            get { return WeaponClasses.Get(IconKind); }
+        }
+
+        /// <summary>武器種と個体値を合わせた消費MP倍率。</summary>
+        public float TotalMpCostMult
+        {
+            get { return Class.MpCostMult * MpCostMult; }
+        }
+
         // 素材
         public string MaterialTypeJa;
         public string MaterialTypeEn;

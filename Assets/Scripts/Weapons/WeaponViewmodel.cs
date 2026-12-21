@@ -75,6 +75,8 @@ namespace KazGame.Weapons
 
         private bool swinging;
         private float swingTimer;
+        // 振り始めた時点の武器種の速度倍率（振り途中で持ち替えても変えない）
+        private float classSpeed = 1f;
         private SlashTrail slashTrail;
         // トレイルに最後に記録した振り下ろし進行度（-1 = 未記録）
         private float lastTrailK = -1f;
@@ -338,6 +340,7 @@ namespace KazGame.Weapons
 
             swinging = true;
             swingTimer = 0f;
+            classSpeed = KazGame.Magic.WeaponSpellResolver.CurrentClass.SwingSpeed;
             if (SwingStarted != null)
             {
                 SwingStarted();
@@ -360,7 +363,7 @@ namespace KazGame.Weapons
             float strike = Mathf.Max(strikeTime, 0.01f);
             float recover = Mathf.Max(recoverTime, 0.01f);
 
-            swingTimer += dt * Mathf.Max(swingSpeed, 0.1f);
+            swingTimer += dt * Mathf.Max(swingSpeed * classSpeed, 0.1f);
 
             if (swingTimer < windup)
             {

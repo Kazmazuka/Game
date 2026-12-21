@@ -53,9 +53,6 @@ namespace KazGame.Items
         // ★1〜5 の出やすさ（武器用）
         private static readonly float[] RarityWeights = { 50f, 28f, 14f, 6f, 2f };
 
-        private static readonly string[] PrefixJa = { "錆びた", "", "上質な", "名工の", "伝説の" };
-        private static readonly string[] PrefixEn = { "Rusty ", "", "Fine ", "Master's ", "Legendary " };
-
         public static ItemData RollDrop()
         {
             return Random.value < ItemSettings.WeaponDropChance ? RollWeapon() : RollMaterial();
@@ -73,10 +70,9 @@ namespace KazGame.Items
             item.Rarity = rarity;
             item.IconKind = t.Icon;
             item.Attack = Mathf.Max(1, Mathf.RoundToInt(t.BaseAttack * scale));
-            item.MaxDurability = 40 + 10 * rarity;
-            item.Durability = item.MaxDurability;
-            item.NameJa = PrefixJa[rarity - 1] + t.Ja;
-            item.NameEn = PrefixEn[rarity - 1] + t.En;
+            item.MaxDurability = Mathf.RoundToInt((40 + 10 * rarity) * Random.Range(0.9f, 1.1f));
+            // 接頭辞・接尾辞（名前・攻撃力・耐久・消費MPを確定する）
+            WeaponAffixes.Roll(item, t.Ja, t.En);
             return item;
         }
 

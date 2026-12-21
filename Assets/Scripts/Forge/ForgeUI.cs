@@ -155,7 +155,7 @@ namespace KazGame.Forge
                     w.DisplayName + " " + new string('★', w.Rarity) + (inv.IsEquipped(w) ? "［装備中］" : ""));
                 GUI.color = old;
                 GUI.Label(new Rect(62f, row.y + 20f, 360f, 20f),
-                    "攻撃力 " + w.Attack + "　耐久 " + w.Durability + "/" + w.MaxDurability + (w.Durability <= 0 ? "（使用不可）" : ""));
+                    "攻撃力 " + w.Attack + "　消費MP x" + w.TotalMpCostMult.ToString("0.00") + "　耐久 " + w.Durability + "/" + w.MaxDurability + (w.Durability <= 0 ? "（使用不可）" : ""));
                 string slots = "魔法 ";
                 for (int k = 0; k < ForgeService.MaxSlots(w); k++)
                     slots += "[" + (k < w.AttachedSpells.Count ? ForgeService.SpellName(w.AttachedSpells[k]) : "－") + "]";

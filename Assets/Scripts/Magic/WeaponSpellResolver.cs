@@ -23,6 +23,11 @@ namespace KazGame.Magic
         private static readonly List<string> signature = new List<string>();
         private static bool built;
         private static float swingDamage = UnarmedMeleeDamage;
+        private static float swingReach = WeaponClasses.BaseReach;
+        private static float swingHalfAngle = WeaponClasses.BaseHalfAngle;
+        // resolved と同じ並びの、武器補正前の消費MP
+        private static readonly List<float> baseCosts = new List<float>();
+        private static float appliedCostMult = 1f;
 
         /// <summary>一覧を作り直すたびに増える。</summary>
         public static int Version { get; private set; }
@@ -41,6 +46,31 @@ namespace KazGame.Magic
             built = false;
             Version = 0;
             swingDamage = UnarmedMeleeDamage;
+            swingReach = WeaponClasses.BaseReach;
+            swingHalfAngle = WeaponClasses.BaseHalfAngle;
+            baseCosts.Clear();
+            appliedCostMult = 1f;
+        }
+
+        /// <summary>直近の振りの間合い (m)。</summary>
+        public static float SwingReach { get { return swingReach; } }
+        /// <summary>直近の振りの当たり角度（正面から片側、度）。</summary>
+        public static float SwingHalfAngle { get { return swingHalfAngle; } }
+
+        /// <summary>今の武器種（未装備は剣）。</summary>
+        public static WeaponClass CurrentClass
+        {
+            get
+            {
+                ItemData weapon = Equipped;
+                return weapon != null ? weapon.Class : WeaponClasses.Sword;
+            }
+        }
+
+        /// <summary>耐久を考えない、その武器の与ダメージ。</summary>
+        public static float DamageOf(ItemData weapon)
+        {
+            return (WeaponBaseDamage + weapon.Attack) * weapon.Class.DamageMult;
         }
 
         private static ItemData Equipped
@@ -68,7 +98,7 @@ namespace KazGame.Magic
                 ItemData weapon = Equipped;
                 if (weapon == null) return UnarmedMeleeDamage;
                 if (weapon.Durability <= 0) return 0f;
-                return WeaponBaseDamage + weapon.Attack;
+                return DamageOf(weapon);
             }
         }
 
@@ -86,6 +116,9 @@ namespace KazGame.Magic
             }
 
             swingDamage = MeleeDamage;
+            WeaponClass weaponClass = CurrentClass;
+            swingReach = weaponClass.Reach;
+            swingHalfAngle = weaponClass.HalfAngle;
             return true;
         }
 
@@ -99,6 +132,13 @@ namespace KazGame.Magic
                 if (!built || !Matches(attached))
                 {
                     Rebuild(attached);
+                }
+
+                // 消費MPだけの変化は Version を上げない（ホイールのON/OFFを保つ）
+                float costMult = weapon != null ? weapon.TotalMpCostMult : 1f;
+                if (!Mathf.Approximately(costMult, appliedCostMult))
+                {
+                    ApplyCost(costMult);
                 }
 
                 return resolved;
@@ -158,8 +198,18 @@ namespace KazGame.Magic
                 }
             }
 
+            baseCosts.Clear();
+            for (int i = 0; i < resolved.Count; i++) baseCosts.Add(resolved[i].ManaCost);
+            ApplyCost(appliedCostMult);
+
             built = true;
             Version++;
+        }
+
+        private static void ApplyCost(float mult)
+        {
+            appliedCostMult = mult;
+            for (int i = 0; i < resolved.Count; i++) resolved[i].ManaCost = baseCosts[i] * mult;
         }
 
         private static SpellDefinition Find(SpellKind kind)

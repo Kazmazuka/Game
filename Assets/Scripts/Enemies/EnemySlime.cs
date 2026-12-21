@@ -296,10 +296,10 @@ namespace KazGame.Enemies
             if (player == null) return;
             Vector3 to = transform.position - player.position;
             to.y = 0f;
-            if (to.magnitude > 3.2f) return;
+            if (to.magnitude > KazGame.Magic.WeaponSpellResolver.SwingReach) return;
             Vector3 forward = Camera.main != null ? Camera.main.transform.forward : player.forward;
             forward.y = 0f;
-            if (Vector3.Angle(forward, to) > 60f) return;
+            if (Vector3.Angle(forward, to) > KazGame.Magic.WeaponSpellResolver.SwingHalfAngle) return;
             TakeDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage);
         }
 

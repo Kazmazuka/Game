@@ -559,11 +559,14 @@ namespace KazGame.Enemies
 
             Vector3 flat = transform.position - ct.position;
             flat.y = 0f;
-            if (flat.magnitude > SwingRange) return;
+            // ボスは体が大きいぶん間合いが広い。武器種の差分だけ足し引きする
+            float range = SwingRange + KazGame.Magic.WeaponSpellResolver.SwingReach - KazGame.Items.WeaponClasses.BaseReach;
+            float angle = SwingAngle + KazGame.Magic.WeaponSpellResolver.SwingHalfAngle - KazGame.Items.WeaponClasses.BaseHalfAngle;
+            if (flat.magnitude > range) return;
 
             Vector3 to = BodyCenter - ct.position;
             if (Mathf.Abs(to.y) > 3.5f) return;
-            if (Vector3.Angle(ct.forward, to) > SwingAngle) return;
+            if (Vector3.Angle(ct.forward, to) > angle) return;
 
             Vector3 hitPoint = BodyCenter - to.normalized * 0.9f;
             ApplyDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage, hitPoint);

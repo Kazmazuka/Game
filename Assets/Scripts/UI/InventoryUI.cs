@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using KazGame.Core;
 using KazGame.Items;
+using KazGame.Magic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -408,7 +409,7 @@ namespace KazGame.UI
             Color color;
             if (eq != null)
             {
-                value = eq.DisplayName + "  " + ItemSettings.T("攻撃力 ", "ATK ") + eq.Attack;
+                value = eq.DisplayName + "  " + ItemSettings.T("与ダメ ", "DMG ") + Mathf.RoundToInt(WeaponSpellResolver.DamageOf(eq));
                 color = ItemData.RarityColor(eq.Rarity);
             }
             else
@@ -473,7 +474,9 @@ namespace KazGame.UI
                 ItemGui.Stars(textX, row.y + lay.rowH * 0.06f + fs * 1.3f, scale, item.Rarity, true, 1f);
 
                 // 右端: 装備中バッジ / 攻撃力 / 所持数
-                string right = item.IsWeapon ? ItemSettings.T("攻撃 ", "ATK ") + item.Attack : "x" + item.Count;
+                string right = item.IsWeapon
+                    ? ItemSettings.T("与ダメ ", "DMG ") + Mathf.RoundToInt(WeaponSpellResolver.DamageOf(item))
+                    : "x" + item.Count;
                 Rect rightRect = new Rect(row.x, row.y, row.width - lay.pad * 0.6f, lay.rowH);
                 if (inventory != null && inventory.IsEquipped(item))
                 {
@@ -524,12 +527,14 @@ namespace KazGame.UI
             float tx = iconRect.xMax + lay.pad;
             float tw = d.xMax - tx - lay.pad;
             int bigFs = Mathf.RoundToInt(fs * 1.2f);
+            float nameWidth = ItemGui.Measure(item.DisplayName, bigFs).x;
+            if (nameWidth > tw) bigFs = Mathf.Max(10, Mathf.FloorToInt(bigFs * tw / nameWidth));
             ItemGui.Text(new Rect(tx, iconRect.y, tw, bigFs * 1.4f), item.DisplayName, bigFs, rc, TextAnchor.UpperLeft);
 
             int scale = ItemGui.StarScale(fs);
             ItemGui.Stars(tx, iconRect.y + bigFs * 1.5f, scale, item.Rarity, true, 1f);
 
-            string kind = item.IsWeapon ? ItemSettings.T("武器", "Weapon") : ItemSettings.T("素材", "Material");
+            string kind = item.IsWeapon ? item.Class.Name : ItemSettings.T("素材", "Material");
             ItemGui.Text(new Rect(tx, iconRect.y + bigFs * 1.5f + ItemGui.StarSize(scale) + fs * 0.5f, tw, fs * 1.4f),
                 ItemSettings.T("種別: ", "Type: ") + kind, fs, new Color(0.8f, 0.8f, 0.9f), TextAnchor.UpperLeft);
 
@@ -537,9 +542,27 @@ namespace KazGame.UI
             Color statColor = new Color(0.92f, 0.92f, 0.96f);
             if (item.IsWeapon)
             {
-                ItemGui.Text(new Rect(d.x + lay.pad, y, d.width - 2f * lay.pad, fs * 1.4f), ItemSettings.T("攻撃力: ", "Attack: ") + item.Attack, fs, statColor, TextAnchor.UpperLeft);
-                y += fs * 1.6f;
-                ItemGui.Text(new Rect(d.x + lay.pad, y, d.width - 2f * lay.pad, fs * 1.4f), ItemSettings.T("レアリティ: ", "Rarity: ") + item.Rarity + " / 5", fs, statColor, TextAnchor.UpperLeft);
+                WeaponClass wc = item.Class;
+                float x = d.x + lay.pad;
+                float w = d.width - 2f * lay.pad;
+                float line = fs * 1.35f;
+                ItemGui.Text(new Rect(x, y, w, line), ItemSettings.T("与ダメ: ", "Damage: ") + Mathf.RoundToInt(WeaponSpellResolver.DamageOf(item))
+                    + ItemSettings.T("（攻撃力 ", " (ATK ") + item.Attack + " / x" + wc.DamageMult.ToString("0.00") + ItemSettings.T("）", ")"), fs, statColor, TextAnchor.UpperLeft);
+                y += line;
+                ItemGui.Text(new Rect(x, y, w, line), ItemSettings.T("耐久: ", "Durability: ") + item.Durability + " / " + item.MaxDurability, fs, statColor, TextAnchor.UpperLeft);
+                y += line;
+                ItemGui.Text(new Rect(x, y, w, line), ItemSettings.T("振り速度: x", "Speed: x") + wc.SwingSpeed.ToString("0.00")
+                    + ItemSettings.T("  リーチ: ", "  Reach: ") + wc.Reach.ToString("0.0") + "m", fs, statColor, TextAnchor.UpperLeft);
+                y += line;
+                ItemGui.Text(new Rect(x, y, w, line), ItemSettings.T("消費MP: x", "MP cost: x") + item.TotalMpCostMult.ToString("0.00")
+                    + ItemSettings.T("  魔法枠: ", "  Slots: ") + item.AttachedSpells.Count + " / " + item.Rarity, fs, statColor, TextAnchor.UpperLeft);
+                y += line;
+                Color affixColor = new Color(0.65f, 0.85f, 1f);
+                for (int i = 0; i < item.AffixLines.Count; i++)
+                {
+                    ItemGui.Text(new Rect(x, y, w, line), item.AffixLines[i], Mathf.RoundToInt(fs * 0.9f), affixColor, TextAnchor.UpperLeft);
+                    y += line;
+                }
             }
             else
             {
