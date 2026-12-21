@@ -359,7 +359,7 @@ namespace KazGame.Enemies
                         Vector3 d = pl.position - transform.position;
                         float dy = Mathf.Abs(d.y);
                         d.y = 0f;
-                        if (d.magnitude <= AggroRange && dy <= 8f) Engage();
+                        if (d.magnitude <= AggroRange && dy <= 8f && HasLineOfSight(pl)) Engage();
                     }
                     break;
 
@@ -440,7 +440,7 @@ namespace KazGame.Enemies
             }
 
             attackCd -= dt;
-            if (attackCd <= 0f)
+            if (attackCd <= 0f && HasLineOfSight(pl))
             {
                 if (dist <= SlamTriggerRange)
                 {
@@ -541,12 +541,37 @@ namespace KazGame.Enemies
 
         Vector3 BodyCenter { get { return transform.position + Vector3.up * 1.6f; } }
 
+        // 壁越し攻撃防止: ボス中心→プレイヤー中心の間に壁等があれば見えていない扱い。
+        // 自分・プレイヤー・他の敵(IDamageable)は遮蔽物に数えない。
+        bool HasLineOfSight(Transform pl)
+        {
+            if (pl == null) return false;
+            Vector3 from = BodyCenter;
+            Vector3 to = pl.position + Vector3.up * 1.0f;
+            Vector3 seg = to - from;
+            float len = seg.magnitude;
+            if (len < 0.01f) return true;
+            int n = Physics.RaycastNonAlloc(from, seg / len, castBuf, len - 0.3f,
+                ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = castBuf[i].collider;
+                if (c == null) continue;
+                if (c.transform.IsChildOf(transform)) continue;
+                if (c.transform.IsChildOf(pl)) continue;
+                if (c.GetComponentInParent<IDamageable>() != null) continue;
+                if (c.GetComponentInParent<CharacterController>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
         // ============================================================ ダメージ
         public void TakeDamage(DamageInfo info)
         {
             Vector3 p = info.Point;
             if (p == Vector3.zero) p = BodyCenter;
-            ApplyDamage(info.Amount, p);
+            ApplyDamage(info.Amount, p, info.Type, info.Direction);
         }
 
         void OnPlayerSwing()
@@ -569,10 +594,11 @@ namespace KazGame.Enemies
             if (Vector3.Angle(ct.forward, to) > angle) return;
 
             Vector3 hitPoint = BodyCenter - to.normalized * 0.9f;
-            ApplyDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage, hitPoint);
+            ApplyDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage, hitPoint,
+                DamageType.Physical, to.normalized);
         }
 
-        void ApplyDamage(float amount, Vector3 point)
+        void ApplyDamage(float amount, Vector3 point, DamageType type, Vector3 direction)
         {
             if (state == State.Dying || IsDead || amount <= 0f) return;
 
@@ -584,6 +610,7 @@ namespace KazGame.Enemies
             ApplyColors(1f);
 
             BossFx.SpawnDebris(point, 5, 3.5f, 0.07f, 0.16f, groundY, 0.5f, 1.0f);
+            KazGame.Magic.CombatFx.ShowHit(point, amount, type, direction);
 
             if (hp <= 0f) { Die(); return; }
             if (!enraged && hp <= MaxHp * 0.5f) EnterRage();
@@ -604,7 +631,14 @@ namespace KazGame.Enemies
         {
             state = State.Attack;
             Transform pl = GetPlayer();
-            if (pl != null) SnapFace(pl.position);
+            if (pl == null || !HasLineOfSight(pl))
+            {
+                // 壁越しでは予兆リングも出さない
+                attackCd = 0.5f;
+                state = State.Chase;
+                yield break;
+            }
+            SnapFace(pl.position);
 
             Vector3 center = transform.position + transform.forward * SlamForwardOffset;
             center.y = groundY;
@@ -642,7 +676,7 @@ namespace KazGame.Enemies
                 Vector3 d = p2.position - center;
                 float dy = d.y;
                 d.y = 0f;
-                if (d.magnitude <= SlamRadius && Mathf.Abs(dy) <= 3.5f) PlayerHealth.DamagePlayer(SlamDamage);
+                if (d.magnitude <= SlamRadius && Mathf.Abs(dy) <= 3.5f && HasLineOfSight(p2)) PlayerHealth.DamagePlayer(SlamDamage);
             }
 
             yield return new WaitForSeconds(0.4f);
@@ -736,7 +770,13 @@ namespace KazGame.Enemies
             rock.localScale = Vector3.one;
 
             Transform pl = GetPlayer();
-            Vector3 target = pl != null ? pl.position : (transform.position + transform.forward * 10f);
+            if (pl == null || !HasLineOfSight(pl))
+            {
+                // 壁越しでは着弾リングを出さず、岩も投げない
+                Destroy(rock.gameObject);
+                return;
+            }
+            Vector3 target = pl.position;
             if (index > 0)
             {
                 Vector2 off = Random.insideUnitCircle * 2.5f;

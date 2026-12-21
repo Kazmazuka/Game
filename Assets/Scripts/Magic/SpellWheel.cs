@@ -6,10 +6,10 @@ using UnityEngine.InputSystem;
 namespace KazGame.Magic
 {
     /// <summary>
-    /// スペルホイール。Q長押しで円形メニューを表示し、
-    /// マウスの移動量（仮想ポインタ）で魔法を選び、離すとその魔法のON/OFFを切り替える。
-    /// 複数の魔法を同時にONにでき、振るとONの魔法が全部発動する（MPは合計消費）。
-    /// 長押し中にドラッグでセクターをなぞると、入るたびにON/OFFが切り替わり複数選択できる。右タップはインタラクト（InteractClick）。
+    /// スペルホイール。Q長押しで円形メニューを表示し、マウスの移動量（仮想ポインタ）で
+    /// セクターにカーソルを合わせ、左クリックした時だけその魔法のON/OFFを切り替える。
+    /// 合わせるだけ・ドラッグでなぞるだけでは切り替わらない。Qを離しても確定しない。
+    /// 複数の魔法を同時にONにでき、振るとONの魔法が全部発動する（MPは合計消費）。右クリックはインタラクト。
     /// 使える魔法が1つだけのときは従来どおり常時ON（トグルで消えない）。
     /// 押している間は PlayerLook を（型名で探して）無効化し、視点移動を止める。カーソルはロックしたまま。
     /// </summary>
@@ -169,8 +169,6 @@ namespace KazGame.Magic
         private float holdTimer;
         private Vector2 pointer;
         private int hovered = -1;
-        private bool toggledThisHold;
-        private int lastDragSector = -2;
         private float openAnim;
 
         private MonoBehaviour look;
@@ -258,18 +256,13 @@ namespace KazGame.Magic
 
                 UpdateHovered();
 
-                // ドラッグでセクターに入るたびにON/OFFトグル（1回の長押しで複数選択可）。
-                // 中央（デッドゾーン）に戻るとリセットされ、再入場でまたトグルする。
-                if (IsOpen && hovered != lastDragSector)
+                // 切り替えはクリックした時だけ。合わせるだけ・ドラッグでは変わらない。
+                // ホイール表示中は WeaponViewmodel 側で振りが止まるので、左クリックは選択専用。
+                if (IsOpen && hovered >= 0 && mouse != null && mouse.leftButton.wasPressedThisFrame)
                 {
-                    lastDragSector = hovered;
-                    if (hovered >= 0)
-                    {
-                        var list = WeaponSpellResolver.AvailableSpells;
-                        SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
-                        ToggleKind(list[SelectedIndex].Kind);
-                        toggledThisHold = true;
-                    }
+                    var list = WeaponSpellResolver.AvailableSpells;
+                    SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
+                    ToggleKind(list[SelectedIndex].Kind);
                 }
             }
             else if (IsHolding)
@@ -287,8 +280,6 @@ namespace KazGame.Magic
             holdTimer = 0f;
             pointer = Vector2.zero;
             hovered = -1;
-            toggledThisHold = false;
-            lastDragSector = -2;
 
             if (look == null)
             {
@@ -319,12 +310,7 @@ namespace KazGame.Magic
 
         private void EndHold(bool confirm)
         {
-            if (confirm && hovered >= 0 && !toggledThisHold)
-            {
-                var list = WeaponSpellResolver.AvailableSpells;
-                SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
-                ToggleKind(list[SelectedIndex].Kind);
-            }
+            // Qを離しても切り替えない（クリック確定のみ）。confirm は互換のため残す。
 
             IsHolding = false;
             IsOpen = false;

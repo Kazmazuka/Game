@@ -167,11 +167,14 @@ namespace KazGame.Forge
         private void DrawActions(PlayerInventory inv, ItemData w)
         {
             bool needs = ForgeService.NeedsSpecialForRepair(w);
-            GUI.Label(new Rect(490f, 50f, 450f, 24f), "修理に使う基本素材");
-            basic = ForgeService.Resolve(inv, ForgeService.BasicIds, basic);
-            basic = GUI.SelectionGrid(new Rect(490f, 76f, 450f, 32f), basic, ForgeService.BasicNames, 3);
+            string recipeId, recipeName;
+            int recipeCount;
+            ForgeService.RepairRecipe(w, out recipeId, out recipeName, out recipeCount);
+            GUI.Label(new Rect(490f, 50f, 450f, 24f),
+                "修理素材（この武器の材料）: " + recipeName + "×" + recipeCount
+                + "（所持 " + inv.CountMaterial(recipeId) + "）");
 
-            string cost = ForgeService.BasicNames[basic] + "×1";
+            string cost = recipeName + "×" + recipeCount;
             if (needs)
             {
                 GUI.Label(new Rect(490f, 120f, 450f, 24f), "修理に使う特殊素材（スロットが埋まるまで必要）");

@@ -89,6 +89,12 @@ namespace KazGame.UI
                 return true;
             }
 
+            // 鍛冶は安定化済みの照準判定を共通利用（プロンプトと案6が一緒にチカチカしない）
+            if (ForgeBootstrap.IsAimingAtForge)
+            {
+                return true;
+            }
+
             Camera cam = Camera.main;
             if (cam == null)
             {
@@ -106,16 +112,6 @@ namespace KazGame.UI
             if (chest != null)
             {
                 return !chest.IsOpened;
-            }
-
-            Transform t = hit.transform;
-            while (t != null)
-            {
-                if (t.name == "ForgeStation")
-                {
-                    return true;
-                }
-                t = t.parent;
             }
 
             return false;

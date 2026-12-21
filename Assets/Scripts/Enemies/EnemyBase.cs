@@ -364,6 +364,7 @@ namespace KazGame.Enemies
             }
 
             VoxelFx.Burst(Center, DeathPalette, 6, 3f, 0.07f, 0.4f, 9f, FxBlend.Opaque, Vector3.up);
+            CombatFx.ShowHit(info.Point == Vector3.zero ? Center : info.Point, info.Amount, info.Type, info.Direction);
             if (hp <= 0f) Die();
         }
 

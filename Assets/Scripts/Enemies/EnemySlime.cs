@@ -300,7 +300,11 @@ namespace KazGame.Enemies
             Vector3 forward = Camera.main != null ? Camera.main.transform.forward : player.forward;
             forward.y = 0f;
             if (Vector3.Angle(forward, to) > KazGame.Magic.WeaponSpellResolver.SwingHalfAngle) return;
-            TakeDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage);
+            Vector3 hitPoint = transform.position + Vector3.up * 0.5f;
+            TakeDamage(new KazGame.Core.DamageInfo(
+                KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage,
+                KazGame.Core.DamageType.Physical, hitPoint, to.normalized,
+                player != null ? player.gameObject : null));
         }
 
         private void SpawnHitBurst()
@@ -324,6 +328,10 @@ namespace KazGame.Enemies
 
         public void TakeDamage(KazGame.Core.DamageInfo info)
         {
+            if (dead || info.Amount <= 0f) return;
+            Vector3 point = info.Point == Vector3.zero
+                ? transform.position + Vector3.up * 0.5f : info.Point;
+            KazGame.Magic.CombatFx.ShowHit(point, info.Amount, info.Type, info.Direction);
             TakeDamage(info.Amount);
         }
 

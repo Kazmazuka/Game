@@ -14,6 +14,24 @@ namespace KazGame.Forge
         public static readonly string[] SpecialNames = { "魔力結晶", "スライムコア", "ロイヤルコア", "風の羽根", "大地の結晶" };
         public static readonly SpellKind[] SpecialSpells = { SpellKind.Fireball, SpellKind.IceLance, SpellKind.Lightning, SpellKind.GaleBlade, SpellKind.RockBullet };
 
+        // 修理素材 = その武器を作るのに必要な素材（武器種ごと、個数は少なめ）。
+        // 剣/短剣/メイス: 古びた歯車×1、斧: 古びた歯車×2（刃が大きい）、杖: スライムゼリー×2（木部＋結着）。
+        public static void RepairRecipe(ItemData w, out string materialId, out string materialName, out int count)
+        {
+            switch (w != null ? w.Id : null)
+            {
+                case "battle_axe":
+                    materialId = "old_gear"; materialName = "古びた歯車"; count = 2; return;
+                case "wood_staff":
+                    materialId = "slime_jelly"; materialName = "スライムゼリー"; count = 2; return;
+                case "dagger":
+                case "mace":
+                case "short_sword":
+                default:
+                    materialId = "old_gear"; materialName = "古びた歯車"; count = 1; return;
+            }
+        }
+
         public static int MaxSlots(ItemData w) { return Mathf.Clamp(w.Rarity, 1, 5); }
         public static bool NeedsSpecialForRepair(ItemData w) { return w.AttachedSpells.Count < MaxSlots(w); }
 
@@ -37,11 +55,15 @@ namespace KazGame.Forge
         {
             if (w.Durability >= w.MaxDurability) return "耐久は満タンです。";
             bool needs = NeedsSpecialForRepair(w);
+            string recipeId, recipeName;
+            int recipeCount;
+            RepairRecipe(w, out recipeId, out recipeName, out recipeCount);
             // 片方だけ消費しないよう、先に両方を確認する
-            if (inv.CountMaterial(BasicIds[basic]) < 1) return "基本素材が足りません。";
+            if (inv.CountMaterial(recipeId) < recipeCount)
+                return "修理素材が足りません（" + recipeName + "×" + recipeCount + " 必要）。";
             if (needs && inv.CountMaterial(SpecialIds[special]) < 1)
                 return "特殊素材が足りません（魔法スロットが埋まるまで修理に必要）。";
-            if (!inv.ConsumeMaterial(BasicIds[basic], 1)) return "素材を消費できませんでした。";
+            if (!inv.ConsumeMaterial(recipeId, recipeCount)) return "素材を消費できませんでした。";
             if (needs && !inv.ConsumeMaterial(SpecialIds[special], 1)) return "特殊素材を消費できませんでした。";
             w.Durability = w.MaxDurability;
             return w.DisplayName + " を修理しました。";

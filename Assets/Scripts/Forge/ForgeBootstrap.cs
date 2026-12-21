@@ -16,13 +16,21 @@ namespace KazGame.Forge
     public class ForgeBootstrap : MonoBehaviour
     {
         private static readonly Vector3 AnvilPosition = new Vector3(3f, 0f, -14f);
-        private const float UseDistance = 3f;
+        private const float UseDistance = 3.4f;       // 入る距離
+        private const float UseDistanceExit = 4.2f;   // 抜ける距離（ヒステリシスでチカチカ防止）
+        private const float AimAngle = 28f;           // 鍛冶台中心への角度許容（入る）
+        private const float AimAngleExit = 38f;       // 抜ける角度
+        private const float AimGraceSeconds = 0.3f;   // 一瞬外れても表示を保つ
+
+        /// <summary>鍛冶台を狙っている（クロスヘア案6判定と共通、安定化済み）。</summary>
+        public static bool IsAimingAtForge { get; private set; }
 
         private readonly VoxelMaterialFactory materials = new VoxelMaterialFactory();
         private readonly List<Material> glowMaterials = new List<Material>();
         private GameObject station;
         private ForgeUI ui;
         private bool aiming;
+        private float aimLostTimer;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -41,6 +49,7 @@ namespace KazGame.Forge
 
         private void OnDestroy()
         {
+            IsAimingAtForge = false;
             materials.DestroyAll();
             foreach (Material m in glowMaterials) Destroy(m);
         }
@@ -58,8 +67,24 @@ namespace KazGame.Forge
             if (station.activeSelf == dungeon) station.SetActive(!dungeon);
             if (dungeon && ForgeUI.IsOpen) ui.Close();
 
-            aiming = !dungeon && !ForgeUI.IsOpen && !InventoryUI.IsOpen && !SpellWheel.IsOpen
-                && CursorLockController.IsLocked && IsAimingAtStation();
+            bool rawAim = !dungeon && !ForgeUI.IsOpen && !InventoryUI.IsOpen && !SpellWheel.IsOpen
+                && CursorLockController.IsLocked && IsAimingAtStation(aiming);
+            if (rawAim)
+            {
+                aiming = true;
+                aimLostTimer = 0f;
+            }
+            else if (aiming)
+            {
+                // 一瞬の外れでは消さない（プロンプトのチカチカ防止）
+                aimLostTimer += Time.deltaTime;
+                if (aimLostTimer >= AimGraceSeconds || dungeon || ForgeUI.IsOpen)
+                {
+                    aiming = false;
+                    aimLostTimer = 0f;
+                }
+            }
+            IsAimingAtForge = aiming;
 
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
@@ -79,14 +104,30 @@ namespace KazGame.Forge
             }
         }
 
-        private bool IsAimingAtStation()
+        private bool IsAimingAtStation(bool alreadyAiming)
         {
             Camera cam = Camera.main;
-            if (cam == null) return false;
-            RaycastHit hit;
-            return Physics.Raycast(cam.transform.position, cam.transform.forward, out hit,
-                    UseDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                && hit.transform.IsChildOf(station.transform);
+            if (cam == null || station == null) return false;
+            Vector3 eye = cam.transform.position;
+            // 金床〜炉の中心あたりを狙点にする
+            Vector3 center = station.transform.position + new Vector3(0.45f, 0.8f, 0f);
+            Vector3 to = center - eye;
+            float dist = to.magnitude;
+            float maxDist = alreadyAiming ? UseDistanceExit : UseDistance;
+            if (dist > maxDist) return false;
+            float maxAngle = alreadyAiming ? AimAngleExit : AimAngle;
+            if (Vector3.Angle(cam.transform.forward, to) > maxAngle) return false;
+            // 壁越しでは反応しない（鍛冶台自身とプレイヤーは遮蔽に数えない）
+            RaycastHit[] hits = Physics.RaycastAll(eye, to.normalized, dist - 0.2f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform t = hits[i].transform;
+                if (t.IsChildOf(station.transform)) continue;
+                if (t.GetComponentInParent<CharacterController>() != null) continue;
+                return false;
+            }
+            return true;
         }
 
         private static void GiveTestItems()

@@ -1,3 +1,5 @@
+using KazGame.Dungeon;
+using KazGame.Floors;
 using UnityEngine;
 
 namespace KazGame.Items
@@ -50,8 +52,31 @@ namespace KazGame.Items
             new MaterialTemplate("earth_crystal", "大地の結晶", "Earth Crystal", "結晶", "Crystal", "earth", 4, 3f)
         };
 
-        // ★1〜5 の出やすさ（武器用）
-        private static readonly float[] RarityWeights = { 50f, 28f, 14f, 6f, 2f };
+        // ★1〜5 の出やすさ（武器用）。階層で上限をかける:
+        // 最初のダンジョン(B1)はほぼ★1〜2、★3は稀、★4以上は出ない。
+        // B2で★4まで、B3で★5まで解禁。キャンプ等ダンジョン外はB1扱い。
+        private static readonly float[][] RarityWeightsByFloor =
+        {
+            new float[] { 70f, 25f, 5f, 0f, 0f },   // B1
+            new float[] { 45f, 35f, 15f, 5f, 0f },  // B2
+            new float[] { 30f, 30f, 22f, 13f, 5f }, // B3
+        };
+
+        /// <summary>現在の階層（1〜3）。ダンジョン外は1。</summary>
+        public static int CurrentFloorCap
+        {
+            get
+            {
+                if (!DungeonBootstrap.IsDungeonActive) return 1;
+                return Mathf.Clamp(FloorRunManager.CurrentFloor, 1, 3);
+            }
+        }
+
+        /// <summary>その階層で出る素材レアリティの上限。</summary>
+        private static int MaterialRarityCap(int floor)
+        {
+            return floor <= 1 ? 3 : (floor == 2 ? 4 : 5);
+        }
 
         public static ItemData RollDrop()
         {
@@ -78,16 +103,18 @@ namespace KazGame.Items
 
         public static ItemData RollMaterial()
         {
+            int cap = MaterialRarityCap(CurrentFloorCap);
             float total = 0f;
             for (int i = 0; i < Materials.Length; i++)
             {
-                total += Materials[i].Weight;
+                if (Materials[i].Rarity <= cap) total += Materials[i].Weight;
             }
 
             float r = Random.value * total;
-            MaterialTemplate pick = Materials[Materials.Length - 1];
+            MaterialTemplate pick = Materials[0];
             for (int i = 0; i < Materials.Length; i++)
             {
+                if (Materials[i].Rarity > cap) continue;
                 r -= Materials[i].Weight;
                 if (r <= 0f)
                 {
@@ -111,16 +138,17 @@ namespace KazGame.Items
 
         private static int RollRarity()
         {
+            float[] weights = RarityWeightsByFloor[CurrentFloorCap - 1];
             float total = 0f;
-            for (int i = 0; i < RarityWeights.Length; i++)
+            for (int i = 0; i < weights.Length; i++)
             {
-                total += RarityWeights[i];
+                total += weights[i];
             }
 
             float r = Random.value * total;
-            for (int i = 0; i < RarityWeights.Length; i++)
+            for (int i = 0; i < weights.Length; i++)
             {
-                r -= RarityWeights[i];
+                r -= weights[i];
                 if (r <= 0f)
                 {
                     return i + 1;
