@@ -240,7 +240,7 @@ namespace KazGame.Magic
             }
 
             nextLookSearchTime = Time.unscaledTime + 2f;
-            MonoBehaviour[] all = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            MonoBehaviour[] all = FindObjectsByType<MonoBehaviour>();
             for (int i = 0; i < all.Length; i++)
             {
                 MonoBehaviour candidate = all[i];

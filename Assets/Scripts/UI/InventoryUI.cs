@@ -65,7 +65,7 @@ namespace KazGame.UI
             IsOpen = true;
             wasLocked = Cursor.lockState == CursorLockMode.Locked;
 
-            lockController = FindFirstObjectByType<CursorLockController>();
+            lockController = FindAnyObjectByType<CursorLockController>();
             if (lockController != null && lockController.enabled)
             {
                 lockController.enabled = false;

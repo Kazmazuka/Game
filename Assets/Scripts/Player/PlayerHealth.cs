@@ -140,7 +140,7 @@ namespace KazGame.Player
         {
             if (Instance != null) return Instance;
 
-            PlayerHealth existing = FindFirstObjectByType<PlayerHealth>();
+            PlayerHealth existing = FindAnyObjectByType<PlayerHealth>();
             if (existing != null) { Instance = existing; return existing; }
 
             PlayerHealth created;

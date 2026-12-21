@@ -81,7 +81,7 @@ namespace KazGame.Dungeon
         {
             System.Type t = FindDropInteractorType();
             if (t == null) return;
-            Behaviour b = FindFirstObjectByType(t) as Behaviour;
+            Behaviour b = FindAnyObjectByType(t) as Behaviour;
             if (b != null && b.enabled)
             {
                 b.enabled = false;

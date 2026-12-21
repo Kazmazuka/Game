@@ -341,21 +341,21 @@ namespace KazGame.Dungeon
 
         void RecordSlimeOrigins()
         {
-            EnemySlime[] slimes = FindObjectsByType<EnemySlime>(FindObjectsSortMode.None);
+            EnemySlime[] slimes = FindObjectsByType<EnemySlime>();
             for (int i = 0; i < slimes.Length; i++)
             {
-                int id = slimes[i].GetInstanceID();
+                int id = slimes[i].GetEntityId().GetHashCode();
                 if (!_slimeOrigins.ContainsKey(id)) _slimeOrigins[id] = slimes[i].transform.position;
             }
         }
 
         void PlaceSlimesInDungeon()
         {
-            EnemySlime[] slimes = FindObjectsByType<EnemySlime>(FindObjectsSortMode.None);
+            EnemySlime[] slimes = FindObjectsByType<EnemySlime>();
             if (slimes.Length == 0 || s_roomCenters.Count < 2) return;
 
             // 生成順（InstanceID順）に固定して、同じシードなら同じ配置にする
-            System.Array.Sort(slimes, (a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
+            System.Array.Sort(slimes, (a, b) => a.GetEntityId().GetHashCode().CompareTo(b.GetEntityId().GetHashCode()));
 
             List<int> rooms = new List<int>();
             for (int i = 0; i < s_roomCenters.Count; i++)
@@ -376,7 +376,7 @@ namespace KazGame.Dungeon
                 Vector3 pos = center + new Vector3((float)System.Math.Cos(ang) * r, 0f, (float)System.Math.Sin(ang) * r);
 
                 Vector3 origin;
-                float y = _slimeOrigins.TryGetValue(slimes[i].GetInstanceID(), out origin)
+                float y = _slimeOrigins.TryGetValue(slimes[i].GetEntityId().GetHashCode(), out origin)
                     ? origin.y
                     : Mathf.Max(0f, slimes[i].transform.position.y);
                 pos.y = y;
@@ -386,12 +386,12 @@ namespace KazGame.Dungeon
 
         void RestoreSlimesToTestRoom()
         {
-            EnemySlime[] slimes = FindObjectsByType<EnemySlime>(FindObjectsSortMode.None);
+            EnemySlime[] slimes = FindObjectsByType<EnemySlime>();
             int extra = 0;
             for (int i = 0; i < slimes.Length; i++)
             {
                 Vector3 origin;
-                if (_slimeOrigins.TryGetValue(slimes[i].GetInstanceID(), out origin))
+                if (_slimeOrigins.TryGetValue(slimes[i].GetEntityId().GetHashCode(), out origin))
                 {
                     MoveObject(slimes[i].gameObject, origin);
                 }
