@@ -68,9 +68,14 @@ namespace KazGame.Core
             "3//8O/BvAMacmP8O/WsoIHX//AXRrsOgMAgH5QAAAABJRU5ErkJggg=="
         };
 
+        /// <summary>
+        /// 承認済みの固定壁テクスチャ（256x64、ひび・穴あり、3x3ブロックなし）を返す。
+        /// 旧32x32タイル（Base64Pngs）は一定パターンに見えるため、もう使わない。
+        /// Create() を呼ぶ側がどこでも旧タイルに戻らないよう、ここで固定する。
+        /// </summary>
         public static Texture2D Create()
         {
-            return Load(Base64Pngs[2]);
+            return Load(FixedWallPngBase64);
         }
 
         // 3枚のタイルから切り出したレンガ（正常80%・ひび15%・穴5%）で組んだ固定の壁テクスチャ

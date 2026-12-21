@@ -25,12 +25,19 @@ namespace KazGame.Core
             return tex;
         }
 
-        public static Material CreateMaterial()
+        /// <summary>床テクスチャ（32x32）そのもの。凸凹メッシュ生成などに使う。</summary>
+        public static Texture2D CreateTexture()
         {
             Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             tex.LoadImage(Convert.FromBase64String(PngBase64));
             tex.filterMode = FilterMode.Point;
             tex.wrapMode = TextureWrapMode.Repeat;
+            return tex;
+        }
+
+        public static Material CreateMaterial()
+        {
+            Texture2D tex = CreateTexture();
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
             Material mat = new Material(shader);

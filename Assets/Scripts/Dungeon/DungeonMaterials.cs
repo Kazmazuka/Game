@@ -29,6 +29,24 @@ namespace KazGame.Dungeon
             return s_litShader;
         }
 
+        /// <summary>
+        /// ReliefTileMesh（頂点カラー）用マテリアル。テスト部屋の BrickWallPanels と同じ
+        /// PixelVertexColorLit を使う（段差側面に陰影が付いて凸凹が見える）。
+        /// </summary>
+        public static Material CreateReliefMaterial(string name)
+        {
+            Shader shader = Resources.Load<Shader>("Shaders/PixelVertexColorLit");
+            if (shader == null || !shader.isSupported)
+                shader = Resources.Load<Shader>("Shaders/PixelVertexColor");
+            if (shader == null || !shader.isSupported)
+                shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null || !shader.isSupported)
+                shader = Shader.Find("Sprites/Default");
+            Material m = new Material(shader);
+            m.name = name;
+            return m;
+        }
+
         public static Material CreateTextured(Texture tex, string name, float smoothness)
         {
             Material m = new Material(GetLitShader());
@@ -64,7 +82,7 @@ namespace KazGame.Dungeon
         }
 
         /// <summary>
-        /// BrickTextureData.Create() のレンガテクスチャを取得し、Pointフィルタ＋Repeatにして返す。
+        /// BrickTextureData.Create() の固定壁テクスチャ（256x64）を取得し、Pointフィルタ＋Repeatにして返す。
         /// 戻り値の型が Texture でも Material でも動くよう object で受ける。
         /// 既存側の共有テクスチャを書き換えないよう、読み取り可能ならコピーを作る（コピーは owned に登録）。
         /// </summary>

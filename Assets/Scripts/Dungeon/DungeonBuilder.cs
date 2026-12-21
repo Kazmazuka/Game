@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using KazGame.Core;
 
 namespace KazGame.Dungeon
 {
@@ -10,18 +11,57 @@ namespace KazGame.Dungeon
         public readonly List<Object> Owned = new List<Object>();
     }
 
-    /// <summary>DungeonLayout から床・壁・照明のGameObjectを生成する。</summary>
+    /// <summary>
+    /// DungeonLayout から床・壁・照明のGameObjectを生成する。
+    ///
+    /// 見た目はテスト部屋で承認済みの形に合わせる（勝手に戻さないこと）:
+    /// ・壁: BrickTextureData の固定合成テクスチャ（256x64、ひび・穴あり、3x3ブロックなし）を
+    ///   承認された実寸（WallTextureMetersX/Y参照）で貼り、ReliefTileMesh で黒い目地を幾何学的に溝にする。
+    ///   旧32x32タイルを2mで繰り返す平面クアッドには戻さない（一定パターン＋凸凹なしになる）。
+    /// ・床: 床テクスチャ（32x32）を4mで1周させ、同じく ReliefTileMesh で目地を溝にする。
+    /// ・凸凹のパラメータは BrickWallPanels / TestRoomBootstrap の承認値と同じ。
+    /// </summary>
     internal static class DungeonBuilder
     {
         public const float WallHeight = 6f;
         const float FloorThickness = 1f;
-        const float FloorTileMeters = 2f;   // 床テクスチャ1枚が何mに相当するか
-        const float BrickTileMeters = 2f;   // レンガテクスチャ1枚が何mに相当するか
+
+        // 壁タイルの実寸。注意: BrickWallPanels.tileWorldSize=9 は「繰り返し回数」の目安で、
+        // CreateComposite が回数を無視して固定テクスチャ1枚を返すため、承認されたテスト部屋の
+        // 実寸は「40mの壁一面に256px、6mの高さに64px」＝レンガ約1.25m×0.375m。
+        // ここを9mにするとレンガ幅0.28mになり、旧ダンジョン（0.5m）より小さくなってしまう。
+        // そのため横36m（レンガ約1.1m幅）・縦6m（壁高でちょうど1周、レンガ高0.375m）にする。
+        const float WallTextureMetersX = 36f;
+        const float WallTextureMetersY = 6f;
+        // 凸凹メッシュの解像度。1=原寸256x64（ピクセル約0.14m、承認時の約0.16mと同等）。
+        // 重い場合は2にすると2x2最暗ピクセルで128x32になる（目地・ひび・穴は残る）。
+        const int WallReliefDownsample = 1;
+        const float WallReliefDepth = 0.07f;   // BrickWallPanels.reliefDepth（承認値）
+        const float WallBaseHeight = 0.01f;
+        const int WallHeightLevels = 2;
+        const float WallGrooveThreshold = 0.45f;
+
+        // 床: テクスチャ32px = 4m（テスト部屋の床と同じ密度。ピクセル=0.125m）。
+        const float FloorTextureMeters = 4f;
+        const float FloorReliefDepth = 0.12f;  // TestRoomBootstrap の床凸凹と同じ
+        const float FloorBaseHeight = 0.01f;
+        const int FloorHeightLevels = 3;
+        const float FloorGrooveThreshold = 0.3f;
 
         struct CellRect
         {
             public readonly int X, Z, W, H;
             public CellRect(int x, int z, int w, int h) { X = x; Z = z; W = w; H = h; }
+        }
+
+        /// <summary>まっすぐ連続した壁面1枚分。AlongX=true は z=Fixed の面で x が A0..A1。</summary>
+        struct WallRun
+        {
+            public bool AlongX;
+            public float Fixed;
+            public float A0;
+            public float A1;
+            public Vector3 Normal; // 部屋の内側（床側）を向く
         }
 
         public static DungeonBuildResult Build(DungeonLayout layout)
@@ -30,50 +70,62 @@ namespace KazGame.Dungeon
             GameObject root = new GameObject("DungeonRoot");
             result.Root = root;
 
-            BuildFloor(layout, root.transform, result);
-            BuildWalls(layout, root.transform, result);
+            // 壁・床とも頂点カラーの凸凹メッシュなので、マテリアルは1つを共有する
+            Material reliefMat = DungeonMaterials.CreateReliefMaterial("DungeonRelief");
+            result.Owned.Add(reliefMat);
+
+            int floorRects = BuildFloor(layout, root.transform, result, reliefMat);
+            int wallRuns = BuildWalls(layout, root.transform, result, reliefMat);
             BuildLights(layout, root.transform);
+            Debug.Log("[DungeonBuilder] 凸凹メッシュ生成: 床" + floorRects + "枚 / 壁" + wallRuns +
+                      "枚（壁タイル横" + WallTextureMetersX + "m・凸凹" + WallReliefDepth + "m）");
             return result;
         }
 
         // ---------------- 床 ----------------
 
-        static void BuildFloor(DungeonLayout L, Transform parent, DungeonBuildResult result)
+        static int BuildFloor(DungeonLayout L, Transform parent, DungeonBuildResult result, Material reliefMat)
         {
             GameObject go = new GameObject("Floor");
             go.transform.SetParent(parent, false);
-
-            const float inv = 1f / FloorTileMeters;
             float cs = DungeonLayout.CellSize;
-            DungeonMeshSet set = new DungeonMeshSet();
 
-            for (int x = 0; x < DungeonLayout.GridW; x++)
+            // 床セルを矩形にマージし、矩形ごとに凸凹メッシュ1枚（コライダーも同じ矩形）
+            List<CellRect> rects = MergeRects(L.Floor, DungeonLayout.GridW, DungeonLayout.GridH);
+
+            Texture2D floorTex = FloorTextureData.CreateTexture();
+            Color32[] src = floorTex.GetPixels32();
+            int sw = floorTex.width;
+            int sh = floorTex.height;
+            Object.Destroy(floorTex);
+
+            float pixelsPerMeter = sw / FloorTextureMeters; // 32px / 4m = 8px/m
+            for (int i = 0; i < rects.Count; i++)
             {
-                for (int z = 0; z < DungeonLayout.GridH; z++)
-                {
-                    if (!L.Floor[x, z]) continue;
-                    float x0 = DungeonLayout.CellMinX(x), z0 = DungeonLayout.CellMinZ(z);
-                    float x1 = x0 + cs, z1 = z0 + cs;
-                    set.ForCell(x, z).AddQuad(
-                        new Vector3(x0, 0f, z0), new Vector3(x0, 0f, z1),
-                        new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0),
-                        Vector3.up,
-                        new Vector2(x0 * inv, z0 * inv), new Vector2(x0 * inv, z1 * inv),
-                        new Vector2(x1 * inv, z1 * inv), new Vector2(x1 * inv, z0 * inv));
-                }
+                CellRect r = rects[i];
+                float x0 = DungeonLayout.OriginX + r.X * cs;
+                float z0 = DungeonLayout.OriginZ + r.Z * cs;
+                float w = r.W * cs;
+                float h = r.H * cs;
+
+                // ワールド座標基準でサンプルするので、矩形をまたいでも模様が連続する
+                Texture2D tex = MakeFloorTexture(src, sw, sh, x0, z0, w, h, pixelsPerMeter);
+                Mesh mesh = ReliefTileMesh.Build(tex, w, h,
+                    FloorReliefDepth, FloorBaseHeight, FloorHeightLevels, FloorGrooveThreshold, false);
+                Object.Destroy(tex);
+                if (mesh == null) continue;
+                result.Owned.Add(mesh);
+
+                GameObject chunk = new GameObject("FloorRelief_" + i);
+                chunk.transform.SetParent(go.transform, false);
+                // ReliefTileMesh は XY平面で -Z へ盛り上がる。Euler(90,0,0) で
+                // ローカルX→ワールドX、ローカルY→ワールドZ、凸→上(+Y) になる。
+                chunk.transform.SetPositionAndRotation(
+                    new Vector3(x0, 0f, z0), Quaternion.Euler(90f, 0f, 0f));
+                AddReliefRenderer(chunk, mesh, reliefMat);
             }
 
-            // 既存の床マテリアルは書き換えず、コピーを使う
-            Material src = DungeonMaterials.GetFloorSource();
-            Material mat = new Material(src);
-            mat.name = "DungeonFloor";
-            DungeonMaterials.ResetTiling(mat);
-            result.Owned.Add(mat);
-
-            AddChunkObjects(go.transform, "FloorChunk", set, mat, false, result);
-
-            // 床コライダー: 矩形にマージして数を減らす。上面が y=0、厚み1mで下へ。
-            List<CellRect> rects = MergeRects(L.Floor, DungeonLayout.GridW, DungeonLayout.GridH);
+            // 床コライダー: 上面が y=0、厚み1mで下へ（従来どおり）
             for (int i = 0; i < rects.Count; i++)
             {
                 CellRect r = rects[i];
@@ -84,11 +136,32 @@ namespace KazGame.Dungeon
                     DungeonLayout.OriginZ + (r.Z + r.H * 0.5f) * cs);
                 bc.size = new Vector3(r.W * cs, FloorThickness, r.H * cs);
             }
+            return rects.Count;
+        }
+
+        static Texture2D MakeFloorTexture(Color32[] src, int sw, int sh,
+                                          float x0, float z0, float w, float h, float pixelsPerMeter)
+        {
+            int wPx = Mathf.Max(1, Mathf.RoundToInt(w * pixelsPerMeter));
+            int hPx = Mathf.Max(1, Mathf.RoundToInt(h * pixelsPerMeter));
+            int offsetX = Mathf.RoundToInt(x0 * pixelsPerMeter);
+            int offsetZ = Mathf.RoundToInt(z0 * pixelsPerMeter);
+            Color32[] px = new Color32[wPx * hPx];
+            for (int y = 0; y < hPx; y++)
+            {
+                int sy = PositiveMod(offsetZ + y, sh);
+                for (int x = 0; x < wPx; x++)
+                {
+                    int sx = PositiveMod(offsetX + x, sw);
+                    px[y * wPx + x] = src[sy * sw + sx];
+                }
+            }
+            return MakeTexture(px, wPx, hPx);
         }
 
         // ---------------- 壁 ----------------
 
-        static void BuildWalls(DungeonLayout L, Transform parent, DungeonBuildResult result)
+        static int BuildWalls(DungeonLayout L, Transform parent, DungeonBuildResult result, Material reliefMat)
         {
             GameObject go = new GameObject("Walls");
             go.transform.SetParent(parent, false);
@@ -102,31 +175,64 @@ namespace KazGame.Dungeon
                 for (int z = 0; z < gh; z++)
                     if (!L.Floor[x, z]) wall[x, z] = HasFloorNeighbor8(L, x, z);
 
-            DungeonMeshSet set = new DungeonMeshSet();
-            for (int x = 0; x < gw; x++)
-            {
-                for (int z = 0; z < gh; z++)
-                {
-                    if (!wall[x, z]) continue;
-                    float x0 = DungeonLayout.CellMinX(x), z0 = DungeonLayout.CellMinZ(z);
-                    float x1 = x0 + cs, z1 = z0 + cs;
-                    DungeonMeshData d = set.ForCell(x, z);
+            // 承認済み固定テクスチャ（必要なら最暗ピクセルで縮小し、目地・ひび・穴を残す）
+            Texture2D wallTex = BrickTextureData.Create();
+            Color32[] srcFull = wallTex.GetPixels32();
+            int fullW = wallTex.width;
+            int fullH = wallTex.height;
+            Object.Destroy(wallTex);
+            int sw, sh;
+            Color32[] src = DownsampleDarkest(srcFull, fullW, fullH, WallReliefDownsample, out sw, out sh);
 
-                    // 床に面した側だけ面を作る（法線は床側＝部屋の内側）
-                    if (L.IsFloor(x + 1, z)) AddWallFace(d, false, x1, z0, z1, Vector3.right);
-                    if (L.IsFloor(x - 1, z)) AddWallFace(d, false, x0, z0, z1, Vector3.left);
-                    if (L.IsFloor(x, z + 1)) AddWallFace(d, true, z1, x0, x1, Vector3.forward);
-                    if (L.IsFloor(x, z - 1)) AddWallFace(d, true, z0, x0, x1, Vector3.back);
+            List<WallRun> runs = CollectWallRuns(L, wall);
+            for (int i = 0; i < runs.Count; i++)
+            {
+                WallRun run = runs[i];
+                float length = run.A1 - run.A0;
+                if (length <= 0f) continue;
+
+                // ReliefTileMesh は XY平面・左下原点・-Zへ凸。BrickWallPanels と同じ向き付け:
+                // 法線-Z: yaw0 原点は左端 / 法線+Z: yaw180 原点は右端 /
+                // 法線+X: yaw270 原点は手前端 / 法線-X: yaw90 原点は奥端。
+                Vector3 origin;
+                float yaw;
+                float startAlong; // 原点のワールド座標（模様の連続用）
+                float dirSign;    // ローカル+X がワールド座標を増やす向きか
+                if (run.AlongX && run.Normal.z < 0f)
+                {
+                    origin = new Vector3(run.A0, 0f, run.Fixed); yaw = 0f;
+                    startAlong = run.A0; dirSign = 1f;
                 }
+                else if (run.AlongX)
+                {
+                    origin = new Vector3(run.A1, 0f, run.Fixed); yaw = 180f;
+                    startAlong = run.A1; dirSign = -1f;
+                }
+                else if (run.Normal.x > 0f)
+                {
+                    origin = new Vector3(run.Fixed, 0f, run.A0); yaw = 270f;
+                    startAlong = run.A0; dirSign = 1f;
+                }
+                else
+                {
+                    origin = new Vector3(run.Fixed, 0f, run.A1); yaw = 90f;
+                    startAlong = run.A1; dirSign = -1f;
+                }
+
+                Texture2D tex = MakeWallTexture(src, sw, sh, length, startAlong, dirSign);
+                Mesh mesh = ReliefTileMesh.Build(tex, length, WallHeight,
+                    WallReliefDepth, WallBaseHeight, WallHeightLevels, WallGrooveThreshold, false);
+                Object.Destroy(tex);
+                if (mesh == null) continue;
+                result.Owned.Add(mesh);
+
+                GameObject chunk = new GameObject("WallRelief_" + i);
+                chunk.transform.SetParent(go.transform, false);
+                chunk.transform.SetPositionAndRotation(origin, Quaternion.Euler(0f, yaw, 0f));
+                AddReliefRenderer(chunk, mesh, reliefMat);
             }
 
-            Texture brick = DungeonMaterials.CreateBrickTexture(result.Owned);
-            Material mat = DungeonMaterials.CreateTextured(brick, "DungeonWall", 0f);
-            result.Owned.Add(mat);
-
-            AddChunkObjects(go.transform, "WallChunk", set, mat, true, result);
-
-            // 壁コライダー: 矩形にマージ。高さ6m。
+            // 壁コライダー: 矩形にマージ。高さ6m（従来どおり。凸凹は見た目だけ）
             List<CellRect> rects = MergeRects(wall, gw, gh);
             for (int i = 0; i < rects.Count; i++)
             {
@@ -138,6 +244,7 @@ namespace KazGame.Dungeon
                     DungeonLayout.OriginZ + (r.Z + r.H * 0.5f) * cs);
                 bc.size = new Vector3(r.W * cs, WallHeight, r.H * cs);
             }
+            return runs.Count;
         }
 
         static bool HasFloorNeighbor8(DungeonLayout L, int x, int z)
@@ -153,32 +260,88 @@ namespace KazGame.Dungeon
             return false;
         }
 
-        /// <summary>
-        /// 壁面を1枚追加。alongX=true: 面は z=fixedCoord の平面で x 方向に a0..a1。
-        /// alongX=false: 面は x=fixedCoord の平面で z 方向に a0..a1。
-        /// </summary>
-        static void AddWallFace(DungeonMeshData d, bool alongX, float fixedCoord, float a0, float a1, Vector3 normal)
+        /// <summary>床に面した壁面を、まっすぐ連続する分だけ1枚のランにまとめる。</summary>
+        static List<WallRun> CollectWallRuns(DungeonLayout L, bool[,] wall)
         {
-            const float inv = 1f / BrickTileMeters;
-            float v1 = WallHeight * inv;
-            Vector3 p0, p1, p2, p3;
-            if (alongX)
+            List<WallRun> runs = new List<WallRun>();
+            int gw = DungeonLayout.GridW, gh = DungeonLayout.GridH;
+            float cs = DungeonLayout.CellSize;
+
+            // z=一定の面（法線±Z）: 行ごとに x 方向の連続をまとめる
+            for (int z = 0; z < gh; z++)
             {
-                p0 = new Vector3(a0, 0f, fixedCoord);
-                p1 = new Vector3(a0, WallHeight, fixedCoord);
-                p2 = new Vector3(a1, WallHeight, fixedCoord);
-                p3 = new Vector3(a1, 0f, fixedCoord);
+                for (int s = 0; s < 2; s++)
+                {
+                    int dz = s == 0 ? -1 : 1; // 床がある側
+                    int x = 0;
+                    while (x < gw)
+                    {
+                        if (!(wall[x, z] && L.IsFloor(x, z + dz))) { x++; continue; }
+                        int start = x;
+                        while (x < gw && wall[x, z] && L.IsFloor(x, z + dz)) x++;
+                        WallRun run;
+                        run.AlongX = true;
+                        run.Fixed = DungeonLayout.CellMinZ(z) + (dz > 0 ? cs : 0f);
+                        run.A0 = DungeonLayout.CellMinX(start);
+                        run.A1 = DungeonLayout.CellMinX(x - 1) + cs;
+                        run.Normal = dz > 0 ? Vector3.forward : Vector3.back;
+                        runs.Add(run);
+                    }
+                }
             }
-            else
+
+            // x=一定の面（法線±X）: 列ごとに z 方向の連続をまとめる
+            for (int x = 0; x < gw; x++)
             {
-                p0 = new Vector3(fixedCoord, 0f, a0);
-                p1 = new Vector3(fixedCoord, WallHeight, a0);
-                p2 = new Vector3(fixedCoord, WallHeight, a1);
-                p3 = new Vector3(fixedCoord, 0f, a1);
+                for (int s = 0; s < 2; s++)
+                {
+                    int dx = s == 0 ? -1 : 1; // 床がある側
+                    int z = 0;
+                    while (z < gh)
+                    {
+                        if (!(wall[x, z] && L.IsFloor(x + dx, z))) { z++; continue; }
+                        int start = z;
+                        while (z < gh && wall[x, z] && L.IsFloor(x + dx, z)) z++;
+                        WallRun run;
+                        run.AlongX = false;
+                        run.Fixed = DungeonLayout.CellMinX(x) + (dx > 0 ? cs : 0f);
+                        run.A0 = DungeonLayout.CellMinZ(start);
+                        run.A1 = DungeonLayout.CellMinZ(z - 1) + cs;
+                        run.Normal = dx > 0 ? Vector3.right : Vector3.left;
+                        runs.Add(run);
+                    }
+                }
             }
-            d.AddQuad(p0, p1, p2, p3, normal,
-                new Vector2(a0 * inv, 0f), new Vector2(a0 * inv, v1),
-                new Vector2(a1 * inv, v1), new Vector2(a1 * inv, 0f));
+            return runs;
+        }
+
+        /// <summary>
+        /// 壁ラン1枚分のテクスチャ。横は WallTextureMetersX(36m) で1周、縦は
+        /// WallTextureMetersY(6m=壁高) で1周。ワールド座標基準なのでランをまたいでも
+        /// 模様が連続し、同じ一定パターンの繰り返しに見えない。
+        /// </summary>
+        static Texture2D MakeWallTexture(Color32[] src, int sw, int sh,
+                                         float length, float startAlong, float dirSign)
+        {
+            float pixelsPerMeterX = sw / WallTextureMetersX;          // 256px / 36m ≒ 7.1px/m
+            float pixelsPerMeterY = sh / WallTextureMetersY;        // 64px / 6m ≒ 10.7px/m
+            int wPx = Mathf.Max(1, Mathf.RoundToInt(length * pixelsPerMeterX));
+            int hPx = Mathf.Max(1, Mathf.RoundToInt(WallHeight * pixelsPerMeterY));
+            Color32[] px = new Color32[wPx * hPx];
+            for (int y = 0; y < hPx; y++)
+            {
+                float worldY = (y + 0.5f) / pixelsPerMeterY;
+                int sy = Mathf.FloorToInt(PositiveMod(worldY, WallTextureMetersY) / WallTextureMetersY * sh);
+                if (sy >= sh) sy = sh - 1;
+                for (int x = 0; x < wPx; x++)
+                {
+                    float along = startAlong + dirSign * (x + 0.5f) / pixelsPerMeterX;
+                    int sx = Mathf.FloorToInt(PositiveMod(along, WallTextureMetersX) / WallTextureMetersX * sw);
+                    if (sx >= sw) sx = sw - 1;
+                    px[y * wPx + x] = src[sy * sw + sx];
+                }
+            }
+            return MakeTexture(px, wPx, hPx);
         }
 
         // ---------------- 照明 ----------------
@@ -224,25 +387,78 @@ namespace KazGame.Dungeon
 
         // ---------------- 共通 ----------------
 
-        static void AddChunkObjects(Transform parent, string prefix, DungeonMeshSet set, Material mat,
-                                    bool castShadows, DungeonBuildResult result)
+        static void AddReliefRenderer(GameObject chunk, Mesh mesh, Material mat)
         {
-            foreach (KeyValuePair<int, DungeonMeshData> kv in set.All)
-            {
-                GameObject c = new GameObject(prefix + "_" + kv.Key);
-                c.transform.SetParent(parent, false);
-                Mesh mesh = kv.Value.ToMesh(prefix + "_" + kv.Key);
-                result.Owned.Add(mesh);
+            MeshFilter mf = chunk.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            MeshRenderer mr = chunk.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            // テスト部屋の BrickWallPanels と同じ設定（影の計算を増やさない）
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
 
-                MeshFilter mf = c.AddComponent<MeshFilter>();
-                mf.sharedMesh = mesh;
-                MeshRenderer mr = c.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = mat;
-                mr.shadowCastingMode = castShadows
-                    ? UnityEngine.Rendering.ShadowCastingMode.On
-                    : UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = true;
+        static Texture2D MakeTexture(Color32[] px, int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.SetPixels32(px);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.Apply(false, false);
+            return tex;
+        }
+
+        /// <summary>
+        /// factor×factor ブロックの中で最も暗いピクセルを選んで縮小する。
+        /// 平均にすると1pxの目地・ひびが薄まって溝が消えるため、最暗を残す。
+        /// </summary>
+        static Color32[] DownsampleDarkest(Color32[] src, int w, int h, int factor, out int outW, out int outH)
+        {
+            outW = Mathf.Max(1, w / factor);
+            outH = Mathf.Max(1, h / factor);
+            Color32[] dst = new Color32[outW * outH];
+            for (int y = 0; y < outH; y++)
+            {
+                for (int x = 0; x < outW; x++)
+                {
+                    Color32 darkest = src[(y * factor) * w + x * factor];
+                    int darkestLum = Luminance(darkest);
+                    for (int dy = 0; dy < factor; dy++)
+                    {
+                        for (int dx = 0; dx < factor; dx++)
+                        {
+                            Color32 c = src[(y * factor + dy) * w + x * factor + dx];
+                            int lum = Luminance(c);
+                            if (lum < darkestLum)
+                            {
+                                darkestLum = lum;
+                                darkest = c;
+                            }
+                        }
+                    }
+                    dst[y * outW + x] = darkest;
+                }
             }
+            return dst;
+        }
+
+        static int Luminance(Color32 c)
+        {
+            return c.r * 299 + c.g * 587 + c.b * 114;
+        }
+
+        static int PositiveMod(int value, int modulus)
+        {
+            int r = value % modulus;
+            return r < 0 ? r + modulus : r;
+        }
+
+        static float PositiveMod(float value, float modulus)
+        {
+            float r = value % modulus;
+            return r < 0f ? r + modulus : r;
         }
 
         /// <summary>true のセルを貪欲に矩形へまとめる（コライダー数削減用）。</summary>
