@@ -110,6 +110,10 @@ namespace KazGame.UI
             {
                 CursorLockController.Lock();
             }
+            else
+            {
+                Cursor.visible = true; // 剣カーソル用に隠した OS カーソルを戻す
+            }
 
             // CursorLockController は、同じフレームの Esc/クリックで誤反応しないよう LateUpdate で戻す
             pendingReenable = lockControllerDisabled;
@@ -128,6 +132,10 @@ namespace KazGame.UI
                 if (wasLocked)
                 {
                     CursorLockController.Lock();
+                }
+                else
+                {
+                    Cursor.visible = true;
                 }
             }
 
@@ -148,6 +156,7 @@ namespace KazGame.UI
                 {
                     CursorLockController.Unlock();
                 }
+                Cursor.visible = false; // 代わりに OnGUI でドット剣カーソルを描く
             }
             else if (pendingReenable)
             {
@@ -390,6 +399,7 @@ namespace KazGame.UI
             DrawList(lay, inventory);
             DrawDetail(lay, inventory);
             DrawFooter(lay);
+            if (Mouse.current != null) SwordCursor.Draw(MouseGuiPosition(Mouse.current));
         }
 
         private void DrawHeader(Layout lay, PlayerInventory inventory)

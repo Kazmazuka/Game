@@ -14,7 +14,7 @@ namespace KazGame.Floors
 
         public static int CurrentFloor { get; private set; } = 1;
         public static int ClearCount { get; private set; }
-        public static bool IsFinalFloor => CurrentFloor >= FinalFloor;
+        public static bool IsFinalFloor => CurrentFloor >= KazGame.GameLoop.DungeonCatalog.Selected.FloorCount;
         /// <summary>GameLoopの起動差し戻し・死亡帰還では「探索を中断した」を出さない。</summary>
         public static bool SuppressNextInterruptToast;
         /// <summary>階層の値が変わった時（引数 = 新しい階層 1..3）。</summary>

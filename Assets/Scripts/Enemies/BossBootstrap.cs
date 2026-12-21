@@ -139,6 +139,7 @@ namespace KazGame.Enemies
 
             boss = BossGolem.Spawn(deepest);
             boss.Died += OnBossDied;
+            if (BossArena.CanControl) boss.HideForIntro(); // 入場するまで出現させない
             Debug.Log("[BossBootstrap] ボス「" + BossGolem.BossName + "」を配置: " + boss.transform.position);
         }
 
@@ -163,6 +164,13 @@ namespace KazGame.Enemies
             if (!DungeonBootstrap.IsDungeonActive)
             {
                 Debug.Log("[BossBootstrap] F6: ダンジョンが非アクティブ（テスト部屋）なのでワープしません。");
+                return;
+            }
+
+            Vector3 doorPoint;
+            if (BossArena.TryGetWarpPoint(out doorPoint))
+            {
+                PlayerHealth.TeleportPlayer(doorPoint);
                 return;
             }
 

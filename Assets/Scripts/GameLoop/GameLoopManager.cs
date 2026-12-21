@@ -25,6 +25,7 @@ namespace KazGame.GameLoop
         readonly List<GameObject> hiddenSlimes = new List<GameObject>();
         GameObject camp, gate, spring;
         GameObject aimed;
+        DungeonSelectMenu menu;
         bool startPending = true;
         bool diedInDungeon;
         bool portalOpen;
@@ -45,6 +46,7 @@ namespace KazGame.GameLoop
         void Awake()
         {
             BuildCamp();
+            menu = gameObject.AddComponent<DungeonSelectMenu>();
             DungeonBootstrap.DungeonGenerated += OnDungeonGenerated;
             PlayerHealth.Died += OnDied;
             PlayerHealth.Respawned += OnRespawned;
@@ -102,14 +104,14 @@ namespace KazGame.GameLoop
             if (aimed == null || InteractClick.ConsumedThisFrame || !InteractClick.TapThisFrame) return;
 
             InteractClick.Consume();
-            if (aimed == gate) Depart();
+            if (aimed == gate) menu.Open(Depart);
             else Rest();
         }
 
         static bool CanInteract()
         {
             return CursorLockController.IsLocked && !PlayerHealth.IsDead
-                && !InventoryUI.IsOpen && !ForgeUI.IsOpen && !SpellWheel.IsOpen;
+                && !InventoryUI.IsOpen && !ForgeUI.IsOpen && !SpellWheel.IsOpen && !DungeonSelectMenu.IsOpen;
         }
 
         GameObject Aim()
@@ -223,7 +225,7 @@ namespace KazGame.GameLoop
 
         void OnGUI()
         {
-            if (InventoryUI.IsOpen || ForgeUI.IsOpen) return;
+            if (InventoryUI.IsOpen || ForgeUI.IsOpen || DungeonSelectMenu.IsOpen) return;
             if (style == null) style = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
             float k = Mathf.Max(0.75f, Screen.height / 1080f);
 
@@ -233,7 +235,7 @@ namespace KazGame.GameLoop
             style.alignment = TextAnchor.MiddleCenter;
             if (aimed != null)
                 Draw(new Rect(0f, Screen.height * 0.56f, Screen.width, 36f * k),
-                    aimed == gate ? "[右クリック] ダンジョンへ出発" : "[右クリック] 泉で回復", 22f * k);
+                    aimed == gate ? "[右クリック] 行き先を選ぶ" : "[右クリック] 泉で回復", 22f * k);
             if (Time.unscaledTime < toastUntil)
                 Draw(new Rect(0f, Screen.height * 0.3f, Screen.width, 50f * k), toast, 28f * k);
         }

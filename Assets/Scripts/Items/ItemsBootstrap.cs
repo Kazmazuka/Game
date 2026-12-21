@@ -29,9 +29,27 @@ namespace KazGame.Items
             GameObject root = new GameObject("KazItemSystems");
             Object.DontDestroyOnLoad(root);
 
-            root.AddComponent<PlayerInventory>();
+            GrantStarterWeapon(root.AddComponent<PlayerInventory>());
             root.AddComponent<DropInteractor>();
             root.AddComponent<InventoryUI>();
+        }
+
+        // インベントリ生成時（1プレイにつき1回だけ）に初期武器を入れて装備する
+        private static void GrantStarterWeapon(PlayerInventory inventory)
+        {
+            ItemData sword = new ItemData
+            {
+                Id = "short_sword",
+                Kind = ItemKind.Weapon,
+                NameJa = "ショートソード",
+                NameEn = "Short Sword",
+                Rarity = 1,
+                IconKind = "sword",
+                Attack = 12,          // ItemDatabase のテンプレート値
+                Durability = 50,      // (40 + 10 * ★1)
+                MaxDurability = 50
+            };
+            if (inventory.Add(sword)) inventory.Equip(sword);
         }
     }
 }

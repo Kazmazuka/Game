@@ -15,9 +15,6 @@ namespace KazGame.Magic
         /// <summary>同じ魔法を1つ重ねるごとの消費MPの増加率。</summary>
         public const float StackCostBonus = 0.5f;
 
-        private static readonly SpellKind[] BaseKinds =
-            { SpellKind.Fireball, SpellKind.IceLance, SpellKind.Lightning };
-
         private static readonly List<SpellDefinition> resolved = new List<SpellDefinition>();
         // 前回解決したときの付与内容。Changed イベントがなくても変化を検出する
         private static readonly List<string> signature = new List<string>();
@@ -106,7 +103,7 @@ namespace KazGame.Magic
         /// WeaponViewmodel.StartSwing の先頭で呼ぶ。耐久0なら false。
         /// 耐久を減らす処理より前にダメージを確定するので、耐久1の最後の一振りは有効になる。
         /// </summary>
-        public static bool TryBeginSwing(float damageMultiplier = 1f)
+        public static bool TryBeginSwing(float damageMultiplier = 1f, float reachBonus = 0f, float halfAngleOverride = 0f)
         {
             if (IsWeaponBroken)
             {
@@ -117,12 +114,12 @@ namespace KazGame.Magic
 
             swingDamage = MeleeDamage * damageMultiplier;
             WeaponClass weaponClass = CurrentClass;
-            swingReach = weaponClass.Reach;
-            swingHalfAngle = weaponClass.HalfAngle;
+            swingReach = weaponClass.Reach + reachBonus;
+            swingHalfAngle = halfAngleOverride > 0f ? halfAngleOverride : weaponClass.HalfAngle;
             return true;
         }
 
-        /// <summary>今使える魔法（常に1件以上）。耐久0でも一覧は返し、発動は振りの段階で止める。</summary>
+        /// <summary>今使える魔法（付与魔法が無い・武器未装備なら空）。耐久0でも一覧は返し、発動は振りの段階で止める。</summary>
         public static IReadOnlyList<SpellDefinition> AvailableSpells
         {
             get
@@ -183,19 +180,9 @@ namespace KazGame.Magic
                 }
             }
 
-            if (order.Count == 0)
+            for (int i = 0; i < order.Count; i++)
             {
-                for (int i = 0; i < BaseKinds.Length; i++)
-                {
-                    resolved.Add(Copy(Find(BaseKinds[i]), 1));
-                }
-            }
-            else
-            {
-                for (int i = 0; i < order.Count; i++)
-                {
-                    resolved.Add(Copy(Find(order[i]), stacks[order[i]]));
-                }
+                resolved.Add(Copy(Find(order[i]), stacks[order[i]]));
             }
 
             baseCosts.Clear();

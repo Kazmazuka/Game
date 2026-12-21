@@ -204,10 +204,15 @@ namespace KazGame.Player
             float shakeRoll = Mathf.Sin(Time.time * 41f) * 3f * shake;
             screenImpact = Mathf.MoveTowards(screenImpact, 0f, dt * 2.5f);
 
-            cameraTransform.localPosition = new Vector3(bobX + shakeX,
-                eyeHeight + bobY + dipOffset + shakeY - stepDip * env, 0f);
-            cameraTransform.localRotation = Quaternion.Euler(pitch + bobPitch + stepPitch * dir.y * env, 0f,
-                roll + shakeRoll - stepRoll * dir.x * env);
+            // 剣の振りによる揺れを合成（振っていなければ0）
+            var weapon = KazGame.Weapons.WeaponViewmodel.Instance;
+            Vector3 kick = weapon != null ? weapon.ViewKickEuler : Vector3.zero;
+            Vector3 push = weapon != null ? weapon.ViewKickOffset : Vector3.zero;
+
+            cameraTransform.localPosition = new Vector3(bobX + shakeX + push.x,
+                eyeHeight + bobY + dipOffset + shakeY - stepDip * env + push.y, push.z);
+            cameraTransform.localRotation = Quaternion.Euler(pitch + bobPitch + stepPitch * dir.y * env + kick.x, kick.y,
+                roll + shakeRoll - stepRoll * dir.x * env + kick.z);
 
             if (viewCamera == null)
             {

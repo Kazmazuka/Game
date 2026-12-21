@@ -7,8 +7,8 @@ namespace KazGame.Magic
 {
     /// <summary>
     /// スペルホイール。Q長押しで円形メニューを表示し、マウスの移動量（仮想ポインタ）で
-    /// セクターにカーソルを合わせ、左クリックした時だけその魔法のON/OFFを切り替える。
-    /// 合わせるだけ・ドラッグでなぞるだけでは切り替わらない。Qを離しても確定しない。
+    /// ポインタがセクターを通過するとON/OFFを切り替える（1回の長押しにつき各セクター1回）。
+    /// 左クリックでも切り替えられる。Qを離しても状態は保持。
     /// 複数の魔法を同時にONにでき、振るとONの魔法が全部発動する（MPは合計消費）。右クリックはインタラクト。
     /// 使える魔法が1つだけのときは従来どおり常時ON（トグルで消えない）。
     /// 押している間は PlayerLook を（型名で探して）無効化し、視点移動を止める。カーソルはロックしたまま。
@@ -35,7 +35,8 @@ namespace KazGame.Magic
             get
             {
                 SyncSelection();
-                return WeaponSpellResolver.AvailableSpells[SelectedIndex];
+                var list = WeaponSpellResolver.AvailableSpells;
+                return list.Count > 0 ? list[SelectedIndex] : null;
             }
         }
 
@@ -122,6 +123,11 @@ namespace KazGame.Magic
             }
 
             syncedVersion = WeaponSpellResolver.Version;
+            if (list.Count == 0)
+            {
+                SelectedIndex = 0; // 魔法なし。ON/OFFの記憶は残す（一覧に無いので発動はしない）
+                return;
+            }
             int index = 0;
             for (int i = 0; i < list.Count; i++)
             {
@@ -170,6 +176,10 @@ namespace KazGame.Magic
         private Vector2 pointer;
         private int hovered = -1;
         private float openAnim;
+        // 1回の長押しでドラッグ切替済みのセクター
+        private readonly HashSet<int> draggedSectors = new HashSet<int>();
+        // 今ホバー中のセクターをドラッグで切り替えた直後（最初のクリックで元に戻さないため）
+        private bool dragToggledHover;
 
         private MonoBehaviour look;
         private bool lookDisabledByUs;
@@ -243,6 +253,7 @@ namespace KazGame.Magic
 
                 holdTimer += Time.unscaledDeltaTime;
 
+                Vector2 previousPointer = pointer;
                 if (mouse != null)
                 {
                     pointer += mouse.delta.ReadValue() * MagicSettings.WheelSensitivity;
@@ -254,15 +265,28 @@ namespace KazGame.Magic
                     IsOpen = true;
                 }
 
-                UpdateHovered();
+                // ポインタが通過したセクターを切り替える（速く動かしても飛ばさないよう途中も調べる）
+                Vector2 target = pointer;
+                const int substeps = 8;
+                for (int s = 1; s <= substeps; s++)
+                {
+                    pointer = Vector2.Lerp(previousPointer, target, (float)s / substeps);
+                    int before = hovered;
+                    UpdateHovered();
+                    if (hovered != before) dragToggledHover = false;
+                    if (IsOpen && hovered >= 0 && draggedSectors.Add(hovered))
+                    {
+                        ToggleSector(hovered);
+                        dragToggledHover = true;
+                    }
+                }
+                pointer = target;
 
-                // 切り替えはクリックした時だけ。合わせるだけ・ドラッグでは変わらない。
-                // ホイール表示中は WeaponViewmodel 側で振りが止まるので、左クリックは選択専用。
+                // 左クリックでもトグル。ドラッグで切り替わった直後の1回目は確定扱い（戻さない）
                 if (IsOpen && hovered >= 0 && mouse != null && mouse.leftButton.wasPressedThisFrame)
                 {
-                    var list = WeaponSpellResolver.AvailableSpells;
-                    SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
-                    ToggleKind(list[SelectedIndex].Kind);
+                    if (dragToggledHover) dragToggledHover = false;
+                    else ToggleSector(hovered);
                 }
             }
             else if (IsHolding)
@@ -280,6 +304,8 @@ namespace KazGame.Magic
             holdTimer = 0f;
             pointer = Vector2.zero;
             hovered = -1;
+            draggedSectors.Clear();
+            dragToggledHover = false;
 
             if (look == null)
             {
@@ -329,6 +355,14 @@ namespace KazGame.Magic
             }
         }
 
+        private void ToggleSector(int index)
+        {
+            var list = WeaponSpellResolver.AvailableSpells;
+            if (index < 0 || index >= list.Count) return;
+            SelectedIndex = index;
+            ToggleKind(list[index].Kind);
+        }
+
         private MonoBehaviour FindLook()
         {
             if (Time.unscaledTime < nextLookSearchTime)
@@ -352,13 +386,13 @@ namespace KazGame.Magic
 
         private void UpdateHovered()
         {
-            if (pointer.magnitude < MagicSettings.WheelDeadZone)
+            int count = WeaponSpellResolver.AvailableSpells.Count;
+            if (count == 0 || pointer.magnitude < MagicSettings.WheelDeadZone)
             {
                 hovered = -1;
                 return;
             }
 
-            int count = WeaponSpellResolver.AvailableSpells.Count;
             float step = 360f / count;
             float angle = Mathf.Atan2(pointer.x, pointer.y) * Mathf.Rad2Deg; // 上=0°、時計回り
             if (angle < 0f)
@@ -393,6 +427,7 @@ namespace KazGame.Magic
             }
 
             hovered = -1;
+            draggedSectors.Clear();
             BuildTextures();
         }
 
@@ -468,6 +503,13 @@ namespace KazGame.Magic
             PixelGui.Fill(0f, 0f, Screen.width, Screen.height, new Color(0f, 0f, 0f, 0.35f * ease));
 
             Color dark = new Color(0.07f, 0.08f, 0.14f, 0.88f * ease);
+
+            if (count == 0)
+            {
+                PixelGui.Tex(new Rect(cx - radius * 0.6f, cy - radius * 0.6f, radius * 1.2f, radius * 1.2f), discTexture, dark);
+                DrawJapaneseName("魔法なし", cx, cy - 4f * u, radius, 8f * u, u, ease);
+                return;
+            }
 
             // ホバー中のセクターの縁取り（他の下に敷く）
             if (hovered >= 0 && hovered < count)

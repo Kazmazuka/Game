@@ -57,11 +57,16 @@ namespace KazGame.Enemies
         public bool IsDead { get; private set; }
         public bool IsEnraged { get { return enraged; } }
         public bool IsEngaged { get { return state == State.Chase || state == State.Attack; } }
+        /// <summary>出現前（見えない・当たらない・感知しない）。</summary>
+        public bool IsHidden { get { return state == State.Hidden; } }
+        /// <summary>登場演出中（無敵・攻撃しない）。</summary>
+        public bool IsIntroPlaying { get { return state == State.Intro; } }
         public float Hp { get { return hp; } }
         public event System.Action Died;
 
         // ------------------------------------------------------------ 内部
-        enum State { Dormant, Chase, Attack, Dying }
+        enum State { Dormant, Chase, Attack, Dying, Hidden, Intro }
+        bool arenaControlled; // BossArena が出現を管理する
         State state = State.Dormant;
 
         float hp = MaxHp;
@@ -343,7 +348,7 @@ namespace KazGame.Enemies
         void Update()
         {
             BossFx.TickOnce();
-            if (state == State.Dying) return;
+            if (state == State.Dying || state == State.Hidden) return;
 
             float dt = Time.deltaTime;
             moving = false;
@@ -420,6 +425,94 @@ namespace KazGame.Enemies
             armAngleR = 0f;
             lean = 0f;
             SetEye(false, 0.4f);
+            if (arenaControlled) { state = State.Hidden; SetVisible(false); }
+        }
+
+        // ============================================================ 登場演出
+        public void HideForIntro()
+        {
+            if (state == State.Dying) return;
+            arenaControlled = true;
+            ResetEncounter();
+        }
+
+        public void PlayIntro()
+        {
+            if (state != State.Hidden) return;
+            state = State.Intro;
+            StartCoroutine(IntroRoutine());
+        }
+
+        void SetVisible(bool visible)
+        {
+            MeshRenderer[] rends = GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < rends.Length; i++) rends[i].enabled = visible;
+            SetColliders(visible);
+        }
+
+        void SetColliders(bool on)
+        {
+            for (int i = 0; i < colliders.Count; i++)
+                if (colliders[i] != null) colliders[i].enabled = on;
+        }
+
+        IEnumerator IntroRoutine()
+        {
+            Transform pl = GetPlayer();
+            if (pl != null) SnapFace(pl.position);
+            BossFx.SpawnRing(home, 2.2f, 0.9f, groundY);   // 落下地点の予告
+            yield return new WaitForSeconds(0.35f);
+
+            // 落下（当たり判定は着地まで無効）
+            transform.position = home + Vector3.up * 10f;
+            SetVisible(true);
+            SetColliders(false);
+            SetArms(-120f, -120f);
+            float t = 0f;
+            const float fall = 0.55f;
+            while (t < fall)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / fall);
+                transform.position = home + Vector3.up * (10f * (1f - k * k));
+                yield return null;
+            }
+
+            // 着地: プレイヤーが真下にいたら外へ押し出してから当たり判定を戻す
+            transform.position = home;
+            pl = GetPlayer();
+            if (pl != null)
+            {
+                Vector3 away = pl.position - home;
+                away.y = 0f;
+                if (away.magnitude < 2.4f)
+                {
+                    Vector3 dir = away.sqrMagnitude > 0.01f ? away.normalized : transform.forward;
+                    PlayerHealth.TeleportPlayer(new Vector3(home.x + dir.x * 2.6f, pl.position.y, home.z + dir.z * 2.6f));
+                }
+                PlayerLook look = pl.GetComponent<PlayerLook>();
+                if (look != null) look.AddImpact(1f);
+            }
+            SetColliders(true);
+            BossFx.SpawnDust(home, 3.5f, 26, groundY);
+            BossFx.SpawnDebris(home + Vector3.up * 0.2f, 16, 7f, 0.12f, 0.3f, groundY, 1.0f, 1.8f);
+
+            // 起き上がって構える
+            SetEye(false, 2.5f);
+            t = 0f;
+            const float roar = 1.1f;
+            while (t < roar)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / roar);
+                float a = Mathf.Lerp(-30f, -150f, Mathf.Sin(k * Mathf.PI));
+                SetArms(a, a);
+                lean = Mathf.Lerp(30f, 0f, Mathf.Clamp01(k * 2.5f)) - 12f * Mathf.Sin(k * Mathf.PI);
+                yield return null;
+            }
+            lean = 0f;
+            state = State.Dormant;
+            Engage();
         }
 
         void UpdateChase(Transform pl, float dt)
@@ -514,7 +607,7 @@ namespace KazGame.Enemies
         {
             bobPhase += dt * (state == State.Dormant ? 1.2f : (moving ? 5f : 2f));
             float bobAmp = moving ? 0.06f : 0.025f;
-            if (state != State.Attack) lean = Mathf.Lerp(lean, 0f, Mathf.Clamp01(10f * dt));
+            if (state != State.Attack && state != State.Intro) lean = Mathf.Lerp(lean, 0f, Mathf.Clamp01(10f * dt));
             if (upper != null)
             {
                 Quaternion lr = Quaternion.Euler(lean, 0f, 0f);
@@ -528,7 +621,7 @@ namespace KazGame.Enemies
             if (legPivotL != null) legPivotL.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
             if (legPivotR != null) legPivotR.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
 
-            if (state != State.Attack)
+            if (state != State.Attack && state != State.Intro)
             {
                 float swing = moving ? -Mathf.Sin(walkPhase) * 14f : 0f;
                 float k = Mathf.Clamp01(10f * dt);
@@ -576,7 +669,7 @@ namespace KazGame.Enemies
 
         void OnPlayerSwing()
         {
-            if (state == State.Dying || IsDead) return;
+            if (state == State.Dying || state == State.Hidden || state == State.Intro || IsDead) return;
 
             Camera cam = Camera.main;
             Transform ct = cam != null ? cam.transform : GetPlayer();
@@ -600,7 +693,7 @@ namespace KazGame.Enemies
 
         void ApplyDamage(float amount, Vector3 point, DamageType type, Vector3 direction)
         {
-            if (state == State.Dying || IsDead || amount <= 0f) return;
+            if (state == State.Dying || state == State.Hidden || state == State.Intro || IsDead || amount <= 0f) return;
 
             if (state == State.Dormant) Engage();
 

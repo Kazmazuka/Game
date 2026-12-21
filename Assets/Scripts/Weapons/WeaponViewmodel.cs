@@ -70,6 +70,28 @@ namespace KazGame.Weapons
         [Tooltip("落下突き中の剣の拡大率")]
         [Min(0.1f)] public float plungeScale = 1.35f;
 
+        [Header("Step Attack (ステップ中の攻撃)")]
+        public float thrustDamageMultiplier = 1.25f;
+        public float thrustReachBonus = 0.8f;
+        [Tooltip("突きの当たり角度（片側、度）")]
+        public float thrustHalfAngle = 22f;
+        public float heavyDamageMultiplier = 2.2f;
+        public float heavyReachBonus = 0.6f;
+        [Tooltip("強攻撃の着弾で剣が止まる秒数")]
+        public float heavyHitStop = 0.07f;
+        [Tooltip("ステップ終了直後もステップ攻撃を受け付ける秒数")]
+        public float stepAttackGrace = 0.08f;
+
+        private enum AttackKind { Normal, Thrust, Heavy }
+        private AttackKind attackKind;
+        private bool bufferedStep;
+        private float hitStopTimer;
+        private bool hitStopDone;
+
+        /// <summary>剣の振りに合わせた視点の揺れ（PlayerLook が合成する。振っていなければ0に戻る）。</summary>
+        public Vector3 ViewKickEuler { get; private set; }
+        public Vector3 ViewKickOffset { get; private set; }
+
         [Header("Idle")]
         [Min(0f)] public float breatheSpeed = 1.6f;
         [Min(0f)] public float breatheAmplitude = 0.004f;
@@ -140,7 +162,7 @@ namespace KazGame.Weapons
         public bool DebugSwing()
         {
             if (IsSwinging) return false;
-            StartAttack();
+            StartAttack(false);
             return IsSwinging;
         }
 
@@ -357,13 +379,16 @@ namespace KazGame.Weapons
                 && mouse != null && mouse.leftButton.wasPressedThisFrame;
             if (clicked && plungePhase == 0)
             {
+                bool stepNow = player != null && !player.IsAirborne
+                    && (player.IsStepping || player.StepElapsed <= player.stepDuration + stepAttackGrace);
                 if (!swinging)
                 {
-                    StartAttack();
+                    StartAttack(stepNow);
                 }
-                else if (comboActive && stageIndex < 2 && swingTimer >= current.windup)
+                else if (comboActive && stageIndex < 2 && (swingTimer >= current.windup || stepNow))
                 {
-                    buffered = true; // 入力受付窓: 振り下ろし開始～戻り終了
+                    buffered = true; // 入力受付窓: 振り下ろし開始～戻り終了（ステップ攻撃は振りかぶり中も）
+                    bufferedStep = stepNow;
                 }
             }
 
@@ -381,6 +406,7 @@ namespace KazGame.Weapons
             }
             UpdateSwing(dt);
             UpdatePlunge(dt);
+            UpdateViewKick(dt);
             ApplyPose();
 
             lockedLastFrame = locked;
@@ -394,7 +420,7 @@ namespace KazGame.Weapons
                 windupEuler, windupOffset, strikeEuler, strikeOffset, 1f);
         }
 
-        private void StartAttack()
+        private void StartAttack(bool stepAttack)
         {
             if (player != null && (player.IsActionLocked || player.IsPlunging)) return;
 
@@ -408,12 +434,17 @@ namespace KazGame.Weapons
                 return;
             }
 
-            ComboStage data = StageData(index);
+            AttackKind kind = !stepAttack || airborne ? AttackKind.Normal
+                : sword && index == 2 ? AttackKind.Heavy : AttackKind.Thrust;
+            ComboStage data = kind == AttackKind.Thrust ? ThrustStage()
+                : kind == AttackKind.Heavy ? HeavyStage() : StageData(index);
             float multiplier = data.damageMultiplier;
             if (sword && index == 0 && airborne) multiplier *= jumpSlashMultiplier;
+            float reachBonus = kind == AttackKind.Thrust ? thrustReachBonus : kind == AttackKind.Heavy ? heavyReachBonus : 0f;
+            float halfAngle = kind == AttackKind.Thrust ? thrustHalfAngle : 0f;
 
             // 敵の当たり判定と魔法は SwingStarted で処理される（各段で1回）
-            if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing(multiplier))
+            if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing(multiplier, reachBonus, halfAngle))
             {
                 ResetCombo();
                 return;
@@ -422,6 +453,10 @@ namespace KazGame.Weapons
             startEuler = swingEuler;
             startOffset = swingOffset;
             current = data;
+            attackKind = kind;
+            hitStopTimer = 0f;
+            hitStopDone = false;
+            bufferedStep = false;
             stageIndex = index;
             comboActive = sword;
             nextStage = sword && index < 2 ? index + 1 : 0;
@@ -434,6 +469,69 @@ namespace KazGame.Weapons
             if (SwingStarted != null)
             {
                 SwingStarted();
+            }
+        }
+
+        /// <summary>
+        /// 突き刺し姿勢は静止姿勢の値を読み取って計算する（静止姿勢そのものは変えない）。
+        /// </summary>
+        private ComboStage ThrustStage()
+        {
+            Quaternion rest = Quaternion.Euler(restEuler) * Quaternion.AngleAxis(bladeRoll, Vector3.up);
+            Transform child = meshFilter.transform;
+            Vector3 gripLocal = child.localPosition + child.localRotation
+                * Vector3.Scale(child.localScale, new Vector3(-0.05f, -0.05f, 0f));
+            Vector3 blade = child.localRotation * Vector3.Scale(child.localScale, new Vector3(0.415f, 0.415f, 0f));
+            Quaternion aim = Quaternion.FromToRotation((rest * blade).normalized, new Vector3(-0.12f, 0.06f, 1f).normalized);
+            Vector3 e = aim.eulerAngles;
+            Vector3 euler = new Vector3(Mathf.DeltaAngle(0f, e.x), Mathf.DeltaAngle(0f, e.y), Mathf.DeltaAngle(0f, e.z));
+
+            Vector3 restGrip = restPosition + rest * gripLocal;
+            Vector3 windupGrip = restGrip + new Vector3(0.01f, 0.03f, -0.07f);
+            Vector3 strikeGrip = new Vector3(0.14f, -0.16f, 0.62f);
+            Vector3 aimedGrip = aim * rest * gripLocal;
+            return new ComboStage(0.06f, 0.08f, 0.24f,
+                euler, windupGrip - restPosition - aimedGrip,
+                euler, strikeGrip - restPosition - aimedGrip, thrustDamageMultiplier);
+        }
+
+        private ComboStage HeavyStage()
+        {
+            return new ComboStage(0.24f, 0.09f, 0.66f,
+                new Vector3(-75f, -10f, -20f), new Vector3(-0.02f, 0.18f, -0.08f),
+                new Vector3(100f, -5f, 20f), new Vector3(-0.2f, -0.2f, 0.2f), heavyDamageMultiplier);
+        }
+
+        private void UpdateViewKick(float dt)
+        {
+            Vector3 euler = Vector3.zero, offset = Vector3.zero;
+            if (swinging)
+            {
+                // w: 振りかぶりで少し逆へ、振り下ろしでピーク、戻りで0
+                float w;
+                if (swingTimer < current.windup) w = -0.35f * Mathf.Clamp01(swingTimer / current.windup);
+                else if (swingTimer < current.windup + current.strike)
+                    w = Mathf.Lerp(-0.35f, 1f, (swingTimer - current.windup) / current.strike);
+                else w = 1f - Mathf.SmoothStep(0f, 1f, (swingTimer - current.windup - current.strike) / current.recover);
+                if (hitStopTimer > 0f) w = 1f;
+
+                Vector3 peak, move = Vector3.zero; // (pitch 下+, yaw 右+, roll)
+                if (attackKind == AttackKind.Thrust) { peak = new Vector3(0.5f, 0f, 0f); move = new Vector3(0f, -0.03f, 0.08f); }
+                else if (attackKind == AttackKind.Heavy) { peak = new Vector3(2.4f, 0f, 0.6f); move = new Vector3(0f, -0.05f, 0.04f); }
+                else if (stageIndex == 1) peak = new Vector3(0.5f, 0.8f, -1.1f);
+                else if (stageIndex == 2) peak = new Vector3(1.6f, 0f, 0.3f);
+                else peak = new Vector3(0.7f, -0.7f, 0.9f);
+                euler = peak * w;
+                offset = move * w;
+            }
+
+            float blend = 1f - Mathf.Exp(-30f * dt);
+            ViewKickEuler = Vector3.Lerp(ViewKickEuler, euler, blend);
+            ViewKickOffset = Vector3.Lerp(ViewKickOffset, offset, blend);
+            if (!swinging && ViewKickEuler.sqrMagnitude < 0.0004f && ViewKickOffset.sqrMagnitude < 0.000004f)
+            {
+                ViewKickEuler = Vector3.zero;
+                ViewKickOffset = Vector3.zero;
             }
         }
 
@@ -537,7 +635,28 @@ namespace KazGame.Weapons
             float strike = Mathf.Max(current.strike, 0.01f);
             float recover = Mathf.Max(current.recover, 0.01f);
 
+            // ヒットストップ: 剣だけを一瞬止める（Time.timeScale は触らない）
+            if (hitStopTimer > 0f)
+            {
+                hitStopTimer -= dt;
+                return;
+            }
+
             swingTimer += dt * Mathf.Max(swingSpeed * classSpeed, 0.1f);
+
+            if (attackKind == AttackKind.Heavy && !hitStopDone && swingTimer >= windup + strike)
+            {
+                hitStopDone = true;
+                hitStopTimer = heavyHitStop;
+                swingTimer = windup + strike;
+                swingEuler = current.strikeEuler;
+                swingOffset = current.strikeOffset;
+                StrikeProgress = 1f;
+                RecordSlashTrail(1f, 1f);
+                PlayerLook look = player != null ? player.GetComponent<PlayerLook>() : null;
+                if (look != null) look.AddImpact(0.55f);
+                return;
+            }
 
             if (swingTimer < windup)
             {
@@ -560,7 +679,11 @@ namespace KazGame.Weapons
                 StrikeProgress = k;
                 RecoverProgress = -1f;
                 // 振っている最中に、実際の刃の位置を記録して軌跡にする
-                RecordSlashTrail(k, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.3f)));
+                // 突きは横に薙がないので軌跡を出さない
+                if (attackKind != AttackKind.Thrust)
+                {
+                    RecordSlashTrail(k, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.3f)));
+                }
             }
             else if (swingTimer < windup + strike + recover)
             {
@@ -568,7 +691,7 @@ namespace KazGame.Weapons
                 float t = (swingTimer - windup - strike) / recover;
                 if (buffered && t >= chainAt)
                 {
-                    StartAttack(); // 先行入力で次の段へ（今の姿勢からつなぐ）
+                    StartAttack(bufferedStep); // 先行入力で次の段へ（今の姿勢からつなぐ）
                     return;
                 }
                 float k = Mathf.SmoothStep(0f, 1f, t);
@@ -591,7 +714,7 @@ namespace KazGame.Weapons
                     comboTimer = comboGrace;
                     swingEuler = Vector3.zero;
                     swingOffset = Vector3.zero;
-                    StartAttack();
+                    StartAttack(bufferedStep);
                     return;
                 }
                 comboTimer = nextStage > 0 ? comboGrace : 0f;

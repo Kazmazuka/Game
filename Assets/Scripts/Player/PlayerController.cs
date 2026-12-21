@@ -90,6 +90,8 @@ namespace KazGame.Player
         public float StepElapsed { get; private set; } = 999f;
         /// <summary>直近のステップ方向（x:右, y:前）。</summary>
         public Vector2 StepLocalDirection { get; private set; }
+        /// <summary>ステップ移動の最中。</summary>
+        public bool IsStepping { get { return stepping; } }
         public bool IsPlunging { get; private set; }
         /// <summary>直近の落下突きが着地で終わったら true。</summary>
         public bool PlungeLanded { get; private set; }

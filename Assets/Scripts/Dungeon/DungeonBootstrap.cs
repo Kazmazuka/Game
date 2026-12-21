@@ -26,6 +26,8 @@ namespace KazGame.Dungeon
         // ---------------- 後続ラウンド向けの公開情報 ----------------
 
         public static bool IsDungeonActive { get; private set; }
+        /// <summary>現在のレイアウト（ボス部屋の封鎖などで参照）。</summary>
+        public static DungeonLayout CurrentLayout { get; private set; }
         public static int CurrentSeed { get; private set; }
         public static int RoomCount { get { return s_roomCenters.Count; } }
         public static int StartRoomIndex { get; private set; }
@@ -75,6 +77,7 @@ namespace KazGame.Dungeon
             s_roomCenters.Clear();
             s_chestPositions.Clear();
             IsDungeonActive = false;
+            CurrentLayout = null;
             CurrentSeed = 0;
             StartRoomIndex = 0;
             DeepestRoomIndex = 0;
@@ -261,6 +264,7 @@ namespace KazGame.Dungeon
 
             CurrentSeed = seed;
             DungeonLayout layout = DungeonLayout.Generate(seed);
+            CurrentLayout = layout;
             _build = DungeonBuilder.Build(layout);
             _dungeonRoot = _build.Root;
 
