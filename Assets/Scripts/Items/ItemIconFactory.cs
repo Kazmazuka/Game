@@ -5,14 +5,14 @@ using UnityEngine;
 namespace KazGame.Items
 {
     /// <summary>
-    /// コードでドット絵アイコン(論理16x16を48x48で描画)を描き、インベントリ用 Texture2D と、
+    /// コードでドット絵アイコン(16x16)を描き、インベントリ用 Texture2D と、
     /// 既存の PixelExtrudeMesh で作る厚み付きメッシュ（ドロップ品用）をキャッシュして返す。
     /// 画像アセット不要。メッシュは頂点カラー方式なので、既存の頂点カラーシェーダーで描画する。
     /// </summary>
     public static class ItemIconFactory
     {
         public const int Size = 16; // 論理座標系
-        public const int Resolution = 48; // 実テクスチャ解像度（斜めのギザギザ軽減）
+        public const int Resolution = 16; // 実テクスチャ解像度（従来の粗いドット絵）
 
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
@@ -275,27 +275,16 @@ namespace KazGame.Items
                         SetHi(x * Scale + dx, y * Scale + dy, color);
             }
 
-            // 線分からの距離で塗る（斜めでも1px刻みの滑らかな縁になる）
+            // 従来の粗いドット絵の線（1マスずつ進む）
             public void Line(int x0, int y0, int x1, int y1, Color32 color)
             {
-                float ax = (x0 + 0.5f) * Scale, ay = (y0 + 0.5f) * Scale;
-                float bx = (x1 + 0.5f) * Scale, by = (y1 + 0.5f) * Scale;
-                float radius = Scale * 0.5f;
-                int minX = Mathf.FloorToInt(Mathf.Min(ax, bx) - radius - 1);
-                int maxX = Mathf.CeilToInt(Mathf.Max(ax, bx) + radius + 1);
-                int minY = Mathf.FloorToInt(Mathf.Min(ay, by) - radius - 1);
-                int maxY = Mathf.CeilToInt(Mathf.Max(ay, by) + radius + 1);
-                float vx = bx - ax, vy = by - ay;
-                float len2 = vx * vx + vy * vy;
-                for (int y = minY; y <= maxY; y++)
+                int steps = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0));
+                if (steps == 0) { Set(x0, y0, color); return; }
+                for (int i = 0; i <= steps; i++)
                 {
-                    for (int x = minX; x <= maxX; x++)
-                    {
-                        float t = len2 > 0f ? Mathf.Clamp01(((x + 0.5f - ax) * vx + (y + 0.5f - ay) * vy) / len2) : 0f;
-                        float dx = x + 0.5f - (ax + vx * t);
-                        float dy = y + 0.5f - (ay + vy * t);
-                        if (dx * dx + dy * dy <= radius * radius) SetHi(x, y, color);
-                    }
+                    int x = Mathf.RoundToInt(Mathf.Lerp(x0, x1, (float)i / steps));
+                    int y = Mathf.RoundToInt(Mathf.Lerp(y0, y1, (float)i / steps));
+                    Set(x, y, color);
                 }
             }
 
@@ -322,7 +311,7 @@ namespace KazGame.Items
                         px[y * Resolution + x] = new Color32(0, 0, 0, 0);
             }
 
-            // 輪郭は実解像度で1px（従来の1/3の太さ）にして黒いギザギザを抑える
+            // 輪郭は1マス（従来の太い黒輪郭）
             public void AddOutline(Color32 color)
             {
                 Color32[] src = (Color32[])px.Clone();

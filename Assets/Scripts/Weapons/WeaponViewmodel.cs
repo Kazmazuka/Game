@@ -411,7 +411,7 @@ namespace KazGame.Weapons
     {
         private float age;
         private const float Life = 0.38f;
-        private const float SlashAngle = 75f; // 斬撃の角度（従来45°前後→75°）
+        private const float SlashAngle = 60f; // 斬撃の角度
         private Vector3 basePosition;
         private MeshRenderer meshRenderer;
         private Material material;
@@ -423,8 +423,9 @@ namespace KazGame.Weapons
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
             SlashArc arc = go.AddComponent<SlashArc>();
-            // 剣の柄元より少し刃側（右・上・奥）から発生させる
-            arc.basePosition = swordLocalPosition + new Vector3(0.08f, 0.18f, 0.35f);
+            // 剣位置と画面中央の中間あたりから発生させる
+            Vector3 swordOffset = swordLocalPosition + new Vector3(0.08f, 0.18f, 0.35f);
+            arc.basePosition = new Vector3(swordOffset.x * 0.5f, swordOffset.y * 0.5f, swordOffset.z); // 中央と剣位置の中間
             go.transform.localPosition = arc.basePosition;
             go.transform.localRotation = Quaternion.Euler(0f, 0f, SlashAngle);
         }
