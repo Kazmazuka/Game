@@ -455,6 +455,11 @@ namespace KazGame.Weapons
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
             meshRenderer.allowOcclusionWhenDynamic = false;
+            // 最初のフレームからいきなり出ないよう、透明・短い状態で開始する
+            Color c0 = material.color;
+            c0.a = 0f;
+            material.color = c0;
+            transform.localScale = new Vector3(0.1f, 0.4f, 1f);
         }
 
         private void Update()
@@ -466,13 +471,24 @@ namespace KazGame.Weapons
                 Destroy(gameObject);
                 return;
             }
-            float scale = 0.85f + 0.2f * t;
-            transform.localScale = new Vector3(scale, scale, 1f);
+            // 出現: 最初の25%でフェードイン、30%までに剣側から長さが伸びる。
+            // その後は手前→奥へ飛びながらフェードアウトする。
+            float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.25f));
+            float fadeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.55f) / 0.45f));
+            float grow = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.3f), 3f); // ease-out
+            float baseScale = 0.85f + 0.2f * t;
+            float lengthScale = baseScale * Mathf.Lerp(0.12f, 1f, grow);
+            float thicknessScale = baseScale * Mathf.Lerp(0.4f, 1f, fadeIn);
+            transform.localScale = new Vector3(lengthScale, thicknessScale, 1f);
             transform.localRotation = Quaternion.Euler(0f, 0f, SlashAngle);
+            // 明るい剣側の端（+X端）を固定して、反対側へ伸びるように中心をずらす
+            Vector3 dir = transform.localRotation * Vector3.right;
+            Vector3 anchorOffset = dir * (0.4f * (baseScale - lengthScale));
             // 剣の位置から手前→奥へ飛ぶ（x,yは剣の位置を維持）
-            transform.localPosition = basePosition + new Vector3(0f, 0f, Mathf.Lerp(0f, 1.4f, t));
+            transform.localPosition = basePosition + anchorOffset
+                + new Vector3(0f, 0f, Mathf.Lerp(0f, 1.4f, t * t));
             Color c = material.color;
-            c.a = 1f - t;
+            c.a = fadeIn * fadeOut;
             material.color = c;
         }
     }
