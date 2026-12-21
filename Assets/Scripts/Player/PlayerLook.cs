@@ -66,6 +66,29 @@ namespace KazGame.Player
             }
         }
 
+        /// <summary>デバッグ用: 視点を yaw/pitch 度だけ回す（pitchはクランプ）。</summary>
+        public void DebugLook(float yawDegrees, float pitchDegrees)
+        {
+            transform.Rotate(0f, yawDegrees, 0f, Space.Self);
+            pitch = Mathf.Clamp(pitch + pitchDegrees, minPitch, maxPitch);
+        }
+
+        /// <summary>デバッグ用: ワールド座標の点を見る向きに視点を合わせる。</summary>
+        public void DebugLookAt(Vector3 worldPoint)
+        {
+            Vector3 eye = cameraTransform != null ? cameraTransform.position
+                : transform.position + Vector3.up * eyeHeight;
+            Vector3 to = worldPoint - eye;
+            if (to.sqrMagnitude < 0.0001f) return;
+            float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            float horizontal = new Vector2(to.x, to.z).magnitude;
+            pitch = Mathf.Clamp(-Mathf.Atan2(to.y, horizontal) * Mathf.Rad2Deg, minPitch, maxPitch);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+
+        /// <summary>現在のpitch（度、下向き正）。デバッグ状態取得用。</summary>
+        public float DebugPitch { get { return pitch; } }
+
         private void Update()
         {
             if (cameraTransform == null)

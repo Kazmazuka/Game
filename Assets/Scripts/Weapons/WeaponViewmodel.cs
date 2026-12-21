@@ -94,6 +94,16 @@ namespace KazGame.Weapons
             get { return swinging; }
         }
 
+        public static WeaponViewmodel Instance { get { return instance; } }
+
+        /// <summary>デバッグ用: 左クリックと同じ振りを開始する。振れたらtrue。</summary>
+        public bool DebugSwing()
+        {
+            if (swinging) return false;
+            StartSwing();
+            return swinging;
+        }
+
         /// <summary>振り始めたときに1回呼ばれる（将来の攻撃判定などの接続用）。</summary>
         public static event System.Action SwingStarted;
 

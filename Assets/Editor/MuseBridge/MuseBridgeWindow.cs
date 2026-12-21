@@ -501,6 +501,9 @@ namespace MuseBridge
                 case "git_pull":
                     return CmdGitPull();
 
+                case "debug_action":
+                    return CmdDebugAction(r);
+
                 case "console":
                     lock (consoleLock)
                         return Ok("console", string.Join("\n", consoleBuffer.ToArray()));
@@ -547,6 +550,57 @@ namespace MuseBridge
             {
                 return Fail("git pull error: " + e.Message);
             }
+        }
+
+        static BridgeResponse CmdDebugAction(BridgeRequest r)
+        {
+            // Debug input simulation for Muse playtesting. Dispatches by
+            // action name to the game-side KazGame.Core.DebugActions.Execute
+            // via reflection (no compile-time dependency on game scripts).
+            // Fields: name = action, value = seconds/amount/index as string,
+            // x/y/z = direction or world position, flag = option (e.g. equip).
+            // Runs on the Editor main thread like every command; the game
+            // side only queues timed input overrides, so this never blocks.
+            if (string.IsNullOrEmpty(r.name))
+                return Fail("debug_action needs name (action), e.g. swing / move_forward / state");
+            if (!EditorApplication.isPlaying)
+                return Fail("debug_action needs play mode (send play first)");
+
+            Type type = null;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try { type = asm.GetType("KazGame.Core.DebugActions", false); }
+                catch { }
+                if (type != null) break;
+            }
+            if (type == null)
+                return Fail("KazGame.Core.DebugActions not found (game scripts compiled?)");
+
+            var method = type.GetMethod("Execute",
+                BindingFlags.Public | BindingFlags.Static);
+            if (method == null)
+                return Fail("DebugActions.Execute not found");
+
+            float value = 0f;
+            if (!string.IsNullOrEmpty(r.value))
+                float.TryParse(r.value, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out value);
+
+            object result;
+            try
+            {
+                result = method.Invoke(null,
+                    new object[] { r.name, value, r.x, r.y, r.z, r.flag });
+            }
+            catch (TargetInvocationException e)
+            {
+                var inner = e.InnerException ?? e;
+                return Fail("debug_action " + r.name + " threw: " + inner.Message);
+            }
+            string text = result != null ? result.ToString() : "";
+            if (text.StartsWith("ok"))
+                return Ok("debug_action " + r.name, text);
+            return Fail(text.Length > 0 ? text : "debug_action " + r.name + " failed");
         }
 
         static BridgeResponse CmdCreate(BridgeRequest r)

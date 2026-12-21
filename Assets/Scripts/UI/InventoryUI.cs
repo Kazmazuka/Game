@@ -86,6 +86,11 @@ namespace KazGame.UI
             RebuildView();
         }
 
+        /// <summary>デバッグ用（ブリッジdebug_action）: インベントリ開閉。</summary>
+        public void DebugToggle() { if (IsOpen) Close(); else Open(); }
+        public void DebugOpen() { if (!IsOpen) Open(); }
+        public void DebugClose() { if (IsOpen) Close(); }
+
         private void Close()
         {
             if (!IsOpen)

@@ -50,6 +50,22 @@ namespace KazGame.Player
         private float verticalVelocity;
         private float coyoteTimer;
         private float jumpBufferTimer;
+        // --- デバッグ入力上書き（Museブリッジのdebug_action用） ---
+        /// <summary>デバッグ移動入力 (x:左右, y:前後)。DebugMoveUntil まで有効。</summary>
+        public static Vector2 DebugMoveInput;
+        /// <summary>デバッグ移動の終了時刻（Time.unscaledTime基準）。</summary>
+        public static float DebugMoveUntil;
+        /// <summary>trueにすると次のUpdateでジャンプ入力として消費される。</summary>
+        public static bool DebugJumpQueued;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetDebugInput()
+        {
+            DebugMoveInput = Vector2.zero;
+            DebugMoveUntil = 0f;
+            DebugJumpQueued = false;
+        }
+
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
 
@@ -132,6 +148,17 @@ namespace KazGame.Player
                 {
                     jumpBufferTimer = jumpBufferTime;
                 }
+            }
+
+            // デバッグ入力上書き（カーソルロック状態によらず効く）
+            if (Time.unscaledTime < DebugMoveUntil)
+            {
+                moveInput = Vector2.ClampMagnitude(DebugMoveInput, 1f);
+            }
+            if (DebugJumpQueued)
+            {
+                DebugJumpQueued = false;
+                jumpBufferTimer = jumpBufferTime;
             }
 
             // --- 接地判定 ---

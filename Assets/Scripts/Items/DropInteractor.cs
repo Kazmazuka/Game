@@ -101,6 +101,15 @@ namespace KazGame.Items
             return null;
         }
 
+        /// <summary>デバッグ用: 照準中のドロップ品を左クリックと同じく拾う。</summary>
+        public bool DebugPickup()
+        {
+            if (Target == null) return false;
+            DroppedItem drop = Target;
+            TryPickup(drop);
+            return Target == null;
+        }
+
         private void TryPickup(DroppedItem drop)
         {
             PlayerInventory inventory = PlayerInventory.Instance;

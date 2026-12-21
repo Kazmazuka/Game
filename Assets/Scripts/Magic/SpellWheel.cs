@@ -83,6 +83,19 @@ namespace KazGame.Magic
             }
         }
 
+        /// <summary>デバッグ用: trueの間ホイールを開き続ける（ブリッジdebug_action）。</summary>
+        public static bool DebugHold;
+
+        /// <summary>デバッグ用: 一覧indexの魔法をON/OFFトグルする。</summary>
+        public static bool DebugToggleSpell(int index)
+        {
+            var list = WeaponSpellResolver.AvailableSpells;
+            if (index < 0 || index >= list.Count) return false;
+            SelectedIndex = index;
+            ToggleKind(list[index].Kind);
+            return true;
+        }
+
         private static void ToggleKind(SpellKind kind)
         {
             var list = WeaponSpellResolver.AvailableSpells;
@@ -144,6 +157,7 @@ namespace KazGame.Magic
         {
             IsOpen = false;
             IsHolding = false;
+            DebugHold = false;
             SelectedIndex = 0;
             selectedKind = SpellKind.Fireball;
             syncedVersion = -1;
@@ -210,7 +224,7 @@ namespace KazGame.Magic
             Mouse mouse = Mouse.current;
             bool locked = Cursor.lockState == CursorLockMode.Locked;
 
-            bool wantHold = false;
+            bool wantHold = DebugHold;
             if (locked)
             {
                 if (MagicSettings.WheelUseQKey && keyboard != null && keyboard.qKey.isPressed)
