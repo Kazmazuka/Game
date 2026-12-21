@@ -30,6 +30,19 @@ namespace KazGame.Player
         [Tooltip("接地中に地面へ押し付ける速度 (m/s)。接地判定の安定用")]
         [Min(0f)] public float groundStickSpeed = 2f;
 
+        [Header("Step (Shift)")]
+        [Min(0f)] public float stepDistance = 3f;
+        [Min(0.05f)] public float stepDuration = 0.18f;
+        [Min(0f)] public float stepCooldown = 0.65f;
+
+        [Header("Plunge (落下突き)")]
+        [Tooltip("落下前に空中で溜める秒数")]
+        [Min(0f)] public float plungeHang = 0.12f;
+        [Min(0f)] public float plungeHopSpeed = 2f;
+        [Min(1f)] public float plungeFallSpeed = 24f;
+        [Tooltip("着地後に動けない秒数")]
+        [Min(0f)] public float plungeLandingLock = 0.6f;
+
         [Header("Input")]
         [Tooltip("ONの間は、カーソルがロックされているときだけ操作を受け付ける")]
         public bool requireCursorLock = true;
@@ -64,6 +77,42 @@ namespace KazGame.Player
             DebugMoveInput = Vector2.zero;
             DebugMoveUntil = 0f;
             DebugJumpQueued = false;
+        }
+
+        private bool stepping;
+        private float stepTime;
+        private float stepCooldownTimer;
+        private Vector3 stepDirection;
+        private float plungeTimer;
+        private float lockTimer;
+
+        /// <summary>直近のステップ開始からの秒数（カメラ演出用）。</summary>
+        public float StepElapsed { get; private set; } = 999f;
+        /// <summary>直近のステップ方向（x:右, y:前）。</summary>
+        public Vector2 StepLocalDirection { get; private set; }
+        public bool IsPlunging { get; private set; }
+        /// <summary>直近の落下突きが着地で終わったら true。</summary>
+        public bool PlungeLanded { get; private set; }
+        public bool IsActionLocked { get { return lockTimer > 0f; } }
+        public bool IsAirborne
+        {
+            get { return controller != null && !controller.isGrounded && coyoteTimer <= 0f; }
+        }
+
+        public void BeginPlunge()
+        {
+            IsPlunging = true;
+            PlungeLanded = false;
+            plungeTimer = 0f;
+            stepping = false;
+            jumpBufferTimer = 0f;
+        }
+
+        public void CancelActions()
+        {
+            IsPlunging = false;
+            stepping = false;
+            lockTimer = 0f;
         }
 
         private Vector3 spawnPosition;
@@ -124,6 +173,7 @@ namespace KazGame.Player
             controller.enabled = true;
             horizontalVelocity = Vector3.zero;
             verticalVelocity = 0f;
+            CancelActions();
         }
 
         private void Update()
@@ -176,6 +226,30 @@ namespace KazGame.Player
                 coyoteTimer -= dt;
             }
 
+            lockTimer = Mathf.Max(0f, lockTimer - dt);
+            stepCooldownTimer = Mathf.Max(0f, stepCooldownTimer - dt);
+            StepElapsed += dt;
+            if (PlayerHealth.IsDead) CancelActions();
+            if (lockTimer > 0f || IsPlunging)
+            {
+                moveInput = Vector2.zero;
+                jumpBufferTimer = 0f;
+            }
+
+            // --- ステップ（移動中に Shift） ---
+            if (canControl && keyboard != null && !stepping && !IsPlunging && lockTimer <= 0f
+                && stepCooldownTimer <= 0f && (grounded || coyoteTimer > 0f) && moveInput.sqrMagnitude > 0.01f
+                && (keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame))
+            {
+                Vector2 local = moveInput.normalized;
+                stepping = true;
+                stepTime = 0f;
+                stepCooldownTimer = stepCooldown;
+                stepDirection = transform.right * local.x + transform.forward * local.y;
+                StepLocalDirection = local;
+                StepElapsed = 0f;
+            }
+
             // --- ジャンプ ---
             bool canJump = grounded || coyoteTimer > 0f;
             if (jumpBufferTimer > 0f && canJump)
@@ -183,6 +257,12 @@ namespace KazGame.Player
                 verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
+                if (stepping)
+                {
+                    // ステップの速度を空中へ持ち越さない
+                    stepping = false;
+                    horizontalVelocity = stepDirection * walkSpeed;
+                }
             }
 
             // --- 水平移動 ---
@@ -191,13 +271,56 @@ namespace KazGame.Player
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, wishDirection * targetSpeed, acceleration * dt);
 
-            // --- 重力 ---
-            verticalVelocity = Mathf.Max(verticalVelocity - gravity * dt, -maxFallSpeed);
+            if (stepping && dt > 0f)
+            {
+                float from = Mathf.Clamp01(stepTime / stepDuration);
+                stepTime += dt;
+                float to = Mathf.Clamp01(stepTime / stepDuration);
+                // 出だしが速く、終わりに減速する（合計がちょうど stepDistance）
+                float moved = stepDistance * ((to - 0.2f * to * to * to) - (from - 0.2f * from * from * from)) / 0.8f;
+                horizontalVelocity = stepDirection * (moved / dt);
+            }
+
+            // --- 重力 / 落下突き ---
+            if (IsPlunging)
+            {
+                plungeTimer += dt;
+                horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, Vector3.zero, 40f * dt);
+                verticalVelocity = plungeTimer < plungeHang
+                    ? plungeHopSpeed * (1f - plungeTimer / plungeHang)
+                    : -plungeFallSpeed;
+            }
+            else
+            {
+                verticalVelocity = Mathf.Max(verticalVelocity - gravity * dt, -maxFallSpeed);
+            }
 
             CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * dt);
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
             {
                 verticalVelocity = 0f;
+            }
+
+            if (stepping && stepTime >= stepDuration)
+            {
+                stepping = false;
+                horizontalVelocity = stepDirection * walkSpeed;
+            }
+
+            if (IsPlunging)
+            {
+                if (plungeTimer >= plungeHang && (flags & CollisionFlags.Below) != 0)
+                {
+                    IsPlunging = false;
+                    PlungeLanded = true;
+                    lockTimer = plungeLandingLock;
+                    horizontalVelocity = Vector3.zero;
+                    verticalVelocity = -groundStickSpeed;
+                }
+                else if (plungeTimer > 3f)
+                {
+                    IsPlunging = false;
+                }
             }
 
             if (transform.position.y < respawnBelowY)

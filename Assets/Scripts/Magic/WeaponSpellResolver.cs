@@ -106,7 +106,7 @@ namespace KazGame.Magic
         /// WeaponViewmodel.StartSwing の先頭で呼ぶ。耐久0なら false。
         /// 耐久を減らす処理より前にダメージを確定するので、耐久1の最後の一振りは有効になる。
         /// </summary>
-        public static bool TryBeginSwing()
+        public static bool TryBeginSwing(float damageMultiplier = 1f)
         {
             if (IsWeaponBroken)
             {
@@ -115,7 +115,7 @@ namespace KazGame.Magic
                 return false;
             }
 
-            swingDamage = MeleeDamage;
+            swingDamage = MeleeDamage * damageMultiplier;
             WeaponClass weaponClass = CurrentClass;
             swingReach = weaponClass.Reach;
             swingHalfAngle = weaponClass.HalfAngle;

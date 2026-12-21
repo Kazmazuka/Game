@@ -1,5 +1,6 @@
 using KazGame.Core;
 using KazGame.Items;
+using KazGame.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -48,6 +49,25 @@ namespace KazGame.Weapons
         public Vector3 strikeEuler = new Vector3(70f, -10f, 30f);
         public Vector3 strikeOffset = new Vector3(-0.14f, -0.10f, 0.12f);
 
+        [Header("Combo (剣のみ。1段目は上の Swing の値)")]
+        public ComboStage stage2 = new ComboStage(0.11f, 0.09f, 0.24f,
+            new Vector3(-5f, -20f, 50f), new Vector3(-0.22f, -0.02f, 0.02f),
+            new Vector3(45f, 20f, -60f), new Vector3(0.10f, -0.08f, 0.12f), 1f);
+        public ComboStage stage3 = new ComboStage(0.20f, 0.09f, 0.36f,
+            new Vector3(-60f, 0f, -5f), new Vector3(-0.06f, 0.14f, -0.06f),
+            new Vector3(95f, -5f, 5f), new Vector3(-0.16f, -0.16f, 0.16f), 1f);
+        [Tooltip("振り終わった後、次の段を受け付ける秒数")]
+        [Min(0f)] public float comboGrace = 0.5f;
+        [Tooltip("先行入力があるとき、戻りのどこで次の段へ移るか")]
+        [Range(0f, 1f)] public float chainAt = 0.3f;
+        [Tooltip("1段目ジャンプ切りの威力倍率")]
+        [Min(0f)] public float jumpSlashMultiplier = 1.3f;
+
+        [Header("Plunge (ジャンプ中の3段目)")]
+        [Min(0f)] public float plungeDamageMultiplier = 1.8f;
+        [Min(0f)] public float plungeRadius = 3.5f;
+        [Min(0.05f)] public float plungeRiseTime = 0.25f;
+
         [Header("Idle")]
         [Min(0f)] public float breatheSpeed = 1.6f;
         [Min(0f)] public float breatheAmplitude = 0.004f;
@@ -78,6 +98,22 @@ namespace KazGame.Weapons
         // 振り始めた時点の武器種の速度倍率（振り途中で持ち替えても変えない）
         private float classSpeed = 1f;
         private SlashTrail slashTrail;
+
+        private ComboStage current;
+        private int stageIndex;       // 今振っている段 0～2
+        private int nextStage;        // 次に出る段
+        private float comboTimer;
+        private bool buffered;
+        private bool comboActive;     // 今の振りがコンボ対象（剣）か
+        private Vector3 startEuler;
+        private Vector3 startOffset;
+
+        private PlayerController player;
+        private int plungePhase;      // 0:なし 1:落下 2:突き刺し 3:引き抜き
+        private float plungeTime;
+        private float plungeDamage;
+        private Vector3 plungeFromPos, plungeToPos;
+        private Quaternion plungeFromRot, plungeToRot;
         // トレイルに最後に記録した振り下ろし進行度（-1 = 未記録）
         private float lastTrailK = -1f;
 
@@ -93,7 +129,7 @@ namespace KazGame.Weapons
 
         public bool IsSwinging
         {
-            get { return swinging; }
+            get { return swinging || plungePhase != 0; }
         }
 
         public static WeaponViewmodel Instance { get { return instance; } }
@@ -101,9 +137,9 @@ namespace KazGame.Weapons
         /// <summary>デバッグ用: 左クリックと同じ振りを開始する。振れたらtrue。</summary>
         public bool DebugSwing()
         {
-            if (swinging) return false;
-            StartSwing();
-            return swinging;
+            if (IsSwinging) return false;
+            StartAttack();
+            return IsSwinging;
         }
 
         /// <summary>振り始めたときに1回呼ばれる（将来の攻撃判定などの接続用）。</summary>
@@ -231,6 +267,9 @@ namespace KazGame.Weapons
             {
                 return;
             }
+            comboTimer = 0f;
+            nextStage = 0;
+            buffered = false;
 
             Mesh newMesh;
             if (equipped == null)
@@ -293,6 +332,7 @@ namespace KazGame.Weapons
             }
 
             transform.SetParent(cameraToUse.transform, false);
+            player = cameraToUse.GetComponentInParent<PlayerController>();
             ApplyPose();
             attached = true;
             return true;
@@ -311,11 +351,18 @@ namespace KazGame.Weapons
             Mouse mouse = Mouse.current;
 
             // ロックした当日のクリック（ロックするためのクリック）では振らない
-            if (locked && lockedLastFrame && !swinging
-                && !KazGame.Magic.SpellWheel.IsHolding
-                && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            bool clicked = locked && lockedLastFrame && !KazGame.Magic.SpellWheel.IsHolding
+                && mouse != null && mouse.leftButton.wasPressedThisFrame;
+            if (clicked && plungePhase == 0)
             {
-                StartSwing();
+                if (!swinging)
+                {
+                    StartAttack();
+                }
+                else if (comboActive && stageIndex < 2 && swingTimer >= current.windup)
+                {
+                    buffered = true; // 入力受付窓: 振り下ろし開始～戻り終了
+                }
             }
 
             Vector2 lookDelta = Vector2.zero;
@@ -325,25 +372,150 @@ namespace KazGame.Weapons
             }
 
             UpdateSway(lookDelta, dt);
+            if (!swinging && comboTimer > 0f)
+            {
+                comboTimer -= dt;
+                if (comboTimer <= 0f) nextStage = 0;
+            }
             UpdateSwing(dt);
+            UpdatePlunge(dt);
             ApplyPose();
 
             lockedLastFrame = locked;
         }
 
-        private void StartSwing()
+        private ComboStage StageData(int index)
         {
-            if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing())
+            if (index == 1) return stage2;
+            if (index == 2) return stage3;
+            return new ComboStage(windupTime, strikeTime, recoverTime,
+                windupEuler, windupOffset, strikeEuler, strikeOffset, 1f);
+        }
+
+        private void StartAttack()
+        {
+            if (player != null && (player.IsActionLocked || player.IsPlunging)) return;
+
+            bool sword = KazGame.Magic.WeaponSpellResolver.CurrentClass == WeaponClasses.Sword;
+            int index = sword && (swinging || comboTimer > 0f) ? nextStage : 0;
+            bool airborne = player != null && player.IsAirborne;
+
+            if (sword && index == 2 && airborne)
             {
+                StartPlunge();
                 return;
             }
 
+            ComboStage data = StageData(index);
+            float multiplier = data.damageMultiplier;
+            if (sword && index == 0 && airborne) multiplier *= jumpSlashMultiplier;
+
+            // 敵の当たり判定と魔法は SwingStarted で処理される（各段で1回）
+            if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing(multiplier))
+            {
+                ResetCombo();
+                return;
+            }
+
+            startEuler = swingEuler;
+            startOffset = swingOffset;
+            current = data;
+            stageIndex = index;
+            comboActive = sword;
+            nextStage = sword && index < 2 ? index + 1 : 0;
+            comboTimer = 0f;
+            buffered = false;
             swinging = true;
             swingTimer = 0f;
             classSpeed = KazGame.Magic.WeaponSpellResolver.CurrentClass.SwingSpeed;
+            ClearSlashTrail();
             if (SwingStarted != null)
             {
                 SwingStarted();
+            }
+        }
+
+        private void ResetCombo()
+        {
+            swinging = false;
+            buffered = false;
+            nextStage = 0;
+            comboTimer = 0f;
+        }
+
+        private void StartPlunge()
+        {
+            float damage = KazGame.Magic.WeaponSpellResolver.MeleeDamage * plungeDamageMultiplier;
+            // 開始時は近接ダメージ0（扇形判定を出さない）。魔法と耐久消費はここで通常どおり
+            if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing(0f))
+            {
+                ResetCombo();
+                return;
+            }
+            plungeDamage = damage;
+            ResetCombo();
+            swingEuler = Vector3.zero;
+            swingOffset = Vector3.zero;
+            ClearSlashTrail();
+
+            plungePhase = 1;
+            plungeTime = 0f;
+            SetPlungeTarget(new Vector3(0.05f, 0.06f, 0.55f)); // 逆手に構え上げる
+            player.BeginPlunge();
+            if (SwingStarted != null)
+            {
+                SwingStarted();
+            }
+        }
+
+        /// <summary>刃を下に向け、柄を grip（カメラ空間）に置く姿勢を目標にする。</summary>
+        private void SetPlungeTarget(Vector3 grip)
+        {
+            plungeFromPos = transform.localPosition;
+            plungeFromRot = transform.localRotation;
+            Transform child = meshFilter.transform;
+            Vector3 gripLocal = child.localPosition + child.localRotation
+                * Vector3.Scale(child.localScale, new Vector3(-0.05f, -0.05f, 0f));
+            Vector3 blade = child.localRotation * Vector3.Scale(child.localScale, new Vector3(0.415f, 0.415f, 0f));
+            plungeToRot = Quaternion.FromToRotation(blade.normalized, new Vector3(0f, -1f, 0.25f).normalized);
+            plungeToPos = grip - plungeToRot * gripLocal;
+        }
+
+        private void UpdatePlunge(float dt)
+        {
+            if (plungePhase == 0) return;
+            plungeTime += dt;
+
+            if (KazGame.Player.PlayerHealth.IsDead || player == null)
+            {
+                plungePhase = 0;
+                return;
+            }
+
+            if (plungePhase == 1 && !player.IsPlunging)
+            {
+                if (!player.PlungeLanded)
+                {
+                    plungePhase = 0;
+                    return;
+                }
+                plungePhase = 2;
+                plungeTime = 0f;
+                SetPlungeTarget(new Vector3(0.05f, -0.12f, 0.62f)); // 床へ突き刺す
+                PlungeImpact.Hit(player, plungeDamage, plungeRadius);
+            }
+            else if (plungePhase == 2 && !player.IsActionLocked)
+            {
+                plungePhase = 3;
+                plungeTime = 0f;
+                plungeFromPos = transform.localPosition;
+                plungeFromRot = transform.localRotation;
+                plungeToPos = restPosition;
+                plungeToRot = Quaternion.Euler(restEuler) * Quaternion.AngleAxis(bladeRoll, Vector3.up);
+            }
+            else if (plungePhase == 3 && plungeTime >= plungeRiseTime)
+            {
+                plungePhase = 0;
             }
         }
 
@@ -359,9 +531,9 @@ namespace KazGame.Weapons
                 return;
             }
 
-            float windup = Mathf.Max(windupTime, 0.01f);
-            float strike = Mathf.Max(strikeTime, 0.01f);
-            float recover = Mathf.Max(recoverTime, 0.01f);
+            float windup = Mathf.Max(current.windup, 0.01f);
+            float strike = Mathf.Max(current.strike, 0.01f);
+            float recover = Mathf.Max(current.recover, 0.01f);
 
             swingTimer += dt * Mathf.Max(swingSpeed * classSpeed, 0.1f);
 
@@ -370,8 +542,8 @@ namespace KazGame.Weapons
                 // 振りかぶり：素早く入ってゆるやかに止まる
                 float t = swingTimer / windup;
                 float k = 1f - (1f - t) * (1f - t);
-                swingEuler = Vector3.Lerp(Vector3.zero, windupEuler, k);
-                swingOffset = Vector3.Lerp(Vector3.zero, windupOffset, k);
+                swingEuler = Vector3.Lerp(startEuler, current.windupEuler, k);
+                swingOffset = Vector3.Lerp(startOffset, current.windupOffset, k);
                 StrikeProgress = -1f;
                 RecoverProgress = -1f;
                 ClearSlashTrail(); // 振りかぶり中は出さない
@@ -381,8 +553,8 @@ namespace KazGame.Weapons
                 // 振り下ろし：加速しながら
                 float t = (swingTimer - windup) / strike;
                 float k = t * t;
-                swingEuler = Vector3.Lerp(windupEuler, strikeEuler, k);
-                swingOffset = Vector3.Lerp(windupOffset, strikeOffset, k);
+                swingEuler = Vector3.Lerp(current.windupEuler, current.strikeEuler, k);
+                swingOffset = Vector3.Lerp(current.windupOffset, current.strikeOffset, k);
                 StrikeProgress = k;
                 RecoverProgress = -1f;
                 // 振っている最中に、実際の刃の位置を記録して軌跡にする
@@ -392,9 +564,14 @@ namespace KazGame.Weapons
             {
                 // 戻り
                 float t = (swingTimer - windup - strike) / recover;
+                if (buffered && t >= chainAt)
+                {
+                    StartAttack(); // 先行入力で次の段へ（今の姿勢からつなぐ）
+                    return;
+                }
                 float k = Mathf.SmoothStep(0f, 1f, t);
-                swingEuler = Vector3.Lerp(strikeEuler, Vector3.zero, k);
-                swingOffset = Vector3.Lerp(strikeOffset, Vector3.zero, k);
+                swingEuler = Vector3.Lerp(current.strikeEuler, Vector3.zero, k);
+                swingOffset = Vector3.Lerp(current.strikeOffset, Vector3.zero, k);
                 StrikeProgress = -1f;
                 RecoverProgress = t;
                 // 振り終わった軌跡は飛ばず、その場で戻りの前半に消える
@@ -406,6 +583,16 @@ namespace KazGame.Weapons
             else
             {
                 swinging = false;
+                if (buffered)
+                {
+                    buffered = false;
+                    comboTimer = comboGrace;
+                    swingEuler = Vector3.zero;
+                    swingOffset = Vector3.zero;
+                    StartAttack();
+                    return;
+                }
+                comboTimer = nextStage > 0 ? comboGrace : 0f;
                 swingEuler = Vector3.zero;
                 swingOffset = Vector3.zero;
                 StrikeProgress = -1f;
@@ -447,8 +634,8 @@ namespace KazGame.Weapons
         /// </summary>
         private void BladeSegmentAt(float k, out Vector3 inner, out Vector3 tip)
         {
-            Vector3 euler = Vector3.Lerp(windupEuler, strikeEuler, k);
-            Vector3 offset = Vector3.Lerp(windupOffset, strikeOffset, k);
+            Vector3 euler = Vector3.Lerp(current.windupEuler, current.strikeEuler, k);
+            Vector3 offset = Vector3.Lerp(current.windupOffset, current.strikeOffset, k);
             Quaternion rot = Quaternion.Euler(euler) * Quaternion.Euler(restEuler)
                 * Quaternion.AngleAxis(bladeRoll, Vector3.up);
             Vector3 origin = restPosition + offset;
@@ -508,6 +695,15 @@ namespace KazGame.Weapons
 
         private void ApplyPose()
         {
+            if (plungePhase != 0)
+            {
+                float length = plungePhase == 1 ? 0.14f : plungePhase == 2 ? 0.07f : plungeRiseTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(plungeTime / length));
+                transform.localPosition = Vector3.Lerp(plungeFromPos, plungeToPos, k);
+                transform.localRotation = Quaternion.Slerp(plungeFromRot, plungeToRot, k);
+                return;
+            }
+
             float breath = Mathf.Sin(Time.time * breatheSpeed);
 
             Vector3 deltaEuler = swingEuler + new Vector3(swayAngle.x, swayAngle.y, breath * breatheRoll);
@@ -517,6 +713,28 @@ namespace KazGame.Weapons
             position.x += swayOffset.x;
             position.y += swayOffset.y + breath * breatheAmplitude;
             transform.localPosition = position;
+        }
+    }
+
+    /// <summary>コンボ1段ぶんの時間と姿勢。</summary>
+    [System.Serializable]
+    public struct ComboStage
+    {
+        public float windup, strike, recover;
+        public Vector3 windupEuler, windupOffset, strikeEuler, strikeOffset;
+        public float damageMultiplier;
+
+        public ComboStage(float windup, float strike, float recover, Vector3 windupEuler, Vector3 windupOffset,
+            Vector3 strikeEuler, Vector3 strikeOffset, float damageMultiplier)
+        {
+            this.windup = windup;
+            this.strike = strike;
+            this.recover = recover;
+            this.windupEuler = windupEuler;
+            this.windupOffset = windupOffset;
+            this.strikeEuler = strikeEuler;
+            this.strikeOffset = strikeOffset;
+            this.damageMultiplier = damageMultiplier;
         }
     }
 
