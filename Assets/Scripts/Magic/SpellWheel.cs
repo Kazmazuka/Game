@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace KazGame.Magic
 {
     /// <summary>
-    /// スペルホイール。Q または右クリックの長押しで円形メニューを表示し、
+    /// スペルホイール。Q長押しで円形メニューを表示し、
     /// マウスの移動量（仮想ポインタ）で魔法を選び、離すとその魔法のON/OFFを切り替える。
     /// 複数の魔法を同時にONにでき、振るとONの魔法が全部発動する（MPは合計消費）。
     /// 長押し中にドラッグでセクターをなぞると、入るたびにON/OFFが切り替わり複数選択できる。右タップはインタラクト（InteractClick）。
@@ -234,10 +234,6 @@ namespace KazGame.Magic
                     wantHold = true;
                 }
 
-                if (MagicSettings.WheelUseRightMouse && InteractClick.WheelHold)
-                {
-                    wantHold = true;
-                }
             }
 
             if (wantHold)
@@ -255,7 +251,7 @@ namespace KazGame.Magic
                     pointer = Vector2.ClampMagnitude(pointer, Mathf.Max(1f, MagicSettings.WheelPointerRadius));
                 }
 
-                if (!IsOpen && (holdTimer >= MagicSettings.WheelHoldDelay || InteractClick.WheelHold))
+                if (!IsOpen && holdTimer >= MagicSettings.WheelHoldDelay)
                 {
                     IsOpen = true;
                 }

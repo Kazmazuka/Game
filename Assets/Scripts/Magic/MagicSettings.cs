@@ -13,7 +13,7 @@ namespace KazGame.Magic
 
         // ---- スペルホイール ----
         public static bool WheelUseQKey = true;
-        public static bool WheelUseRightMouse = true;
+        public static bool WheelUseRightMouse = false; // 右クリックではホイールを開かない（Q長押しのみ）
         /// <summary>押してからホイールが表示されるまでの秒数。これより短い押下は「キャンセル扱い」。</summary>
         public static float WheelHoldDelay = 0.12f;
         /// <summary>仮想ポインタの最大半径（マウス移動量の累積、px）。</summary>

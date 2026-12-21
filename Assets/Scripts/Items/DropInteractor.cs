@@ -10,7 +10,7 @@ namespace KazGame.Items
     /// <summary>
     /// 照準（カメラ前方の太いレイ、既定3m）でドロップ品を狙い、右クリック（タップ）で拾う。
     /// 近くのドロップ品には常時ラベル（名前＋★）を出し、狙っているものは強調して拾うプロンプトを出す。
-    /// 左クリックは攻撃固定。右長押し/ドラッグはスペルホイール（InteractClickが振り分け）。
+    /// 左クリックは攻撃固定。スペルホイールはQ長押しのみ。
     /// </summary>
     [DefaultExecutionOrder(-900)]
     public class DropInteractor : MonoBehaviour
