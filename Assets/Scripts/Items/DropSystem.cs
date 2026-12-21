@@ -126,6 +126,7 @@ namespace KazGame.Items
                 Collider col = hits[i];
                 if (col.GetComponentInParent<CharacterController>() != null) continue;
                 if (col.GetComponentInParent<EnemySlime>() != null) continue;
+                if (col.GetComponentInParent<EnemyBase>() != null) continue;
                 if (col.GetComponentInParent<DroppedItem>() != null) continue;
                 // 床は下にあるだけなら埋没ではない（中心より十分下の面は無視）
                 if (col.bounds.max.y < point.y - ClearRadius * 0.5f) continue;
@@ -143,7 +144,8 @@ namespace KazGame.Items
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider col = hits[i].collider;
-                if (col.GetComponentInParent<EnemySlime>() != null || col.GetComponentInParent<CharacterController>() != null)
+                if (col.GetComponentInParent<EnemySlime>() != null || col.GetComponentInParent<EnemyBase>() != null
+                    || col.GetComponentInParent<CharacterController>() != null)
                 {
                     continue;
                 }
