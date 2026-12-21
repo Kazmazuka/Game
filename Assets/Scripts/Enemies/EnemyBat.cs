@@ -11,14 +11,14 @@ namespace KazGame.Enemies
         public const float DiveSpeed = 6.5f;
         public const float HoverHeight = 1.9f;
         public const float OrbitRadius = 2.6f;
-        public const float Damage = 7f;
+        public static float Damage { get { return 7f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
 
         static readonly Color Fur = new Color(0.22f, 0.14f, 0.28f);
         static readonly Color Wing = new Color(0.34f, 0.18f, 0.36f);
         static readonly Color Fang = new Color(0.95f, 0.93f, 0.85f);
         static readonly Color[] Palette = { Fur, Wing };
 
-        protected override float MaxHp { get { return Hp; } }
+        protected override float MaxHp { get { return Hp * KazGame.Difficulty.DifficultySettings.HpMultiplier; } }
         protected override float Radius { get { return 0.35f; } }
         protected override float Height { get { return 0.7f; } }
         protected override float DetectRange { get { return 12f; } }

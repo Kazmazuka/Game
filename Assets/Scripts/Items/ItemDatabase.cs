@@ -107,7 +107,7 @@ namespace KazGame.Items
             float total = 0f;
             for (int i = 0; i < Materials.Length; i++)
             {
-                if (Materials[i].Rarity <= cap) total += Materials[i].Weight;
+                if (Materials[i].Rarity <= cap) total += Materials[i].Weight * KazGame.Difficulty.DifficultySettings.RarityFactor(Materials[i].Rarity);
             }
 
             float r = Random.value * total;
@@ -115,7 +115,7 @@ namespace KazGame.Items
             for (int i = 0; i < Materials.Length; i++)
             {
                 if (Materials[i].Rarity > cap) continue;
-                r -= Materials[i].Weight;
+                r -= Materials[i].Weight * KazGame.Difficulty.DifficultySettings.RarityFactor(Materials[i].Rarity);
                 if (r <= 0f)
                 {
                     pick = Materials[i];
@@ -138,7 +138,7 @@ namespace KazGame.Items
 
         private static int RollRarity()
         {
-            float[] weights = RarityWeightsByFloor[CurrentFloorCap - 1];
+            float[] weights = KazGame.Difficulty.DifficultySettings.BiasWeights(RarityWeightsByFloor[CurrentFloorCap - 1]);
             float total = 0f;
             for (int i = 0; i < weights.Length; i++)
             {

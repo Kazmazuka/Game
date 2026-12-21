@@ -11,7 +11,7 @@ namespace KazGame.Enemies
         public const float RetreatDistance = 3.5f;
         public const float ApproachDistance = 7.5f;
         public const float ThrowRange = 10f;
-        public const float Damage = 10f;
+        public static float Damage { get { return 10f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
         public const float Windup = 0.6f;
         public const float Cooldown = 2.2f;
         public const float KnifeSpeed = 11f;
@@ -24,7 +24,7 @@ namespace KazGame.Enemies
         static readonly Color Steel = new Color(0.72f, 0.74f, 0.80f);
         static readonly Color[] Palette = { Skin, SkinDark, Leather };
 
-        protected override float MaxHp { get { return Hp; } }
+        protected override float MaxHp { get { return Hp * KazGame.Difficulty.DifficultySettings.HpMultiplier; } }
         protected override float Radius { get { return 0.32f; } }
         protected override float Height { get { return 1.25f; } }
         protected override float DetectRange { get { return 12f; } }

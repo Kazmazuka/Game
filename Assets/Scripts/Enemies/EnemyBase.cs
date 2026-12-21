@@ -347,6 +347,8 @@ namespace KazGame.Enemies
                 Center, to.normalized, playerTf.gameObject));
         }
 
+        public void RescaleHp(float ratio) { hp *= ratio; }
+
         public void TakeDamage(DamageInfo info)
         {
             if (dead || info.Amount <= 0f) return;

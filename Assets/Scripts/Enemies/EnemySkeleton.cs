@@ -9,7 +9,7 @@ namespace KazGame.Enemies
         public const float Hp = 100f;
         public const float Speed = 2.8f;
         public const float AttackRange = 2.0f;
-        public const float Damage = 14f;
+        public static float Damage { get { return 14f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
         public const float Windup = 0.32f;
         public const float Recover = 0.45f;
 
@@ -19,7 +19,7 @@ namespace KazGame.Enemies
         static readonly Color Rust = new Color(0.50f, 0.32f, 0.22f);
         static readonly Color[] Palette = { Bone, BoneDark };
 
-        protected override float MaxHp { get { return Hp; } }
+        protected override float MaxHp { get { return Hp * KazGame.Difficulty.DifficultySettings.HpMultiplier; } }
         protected override float Radius { get { return 0.35f; } }
         protected override float Height { get { return 1.8f; } }
         protected override float DetectRange { get { return 14f; } }

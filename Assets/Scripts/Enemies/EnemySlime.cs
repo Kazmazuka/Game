@@ -50,7 +50,7 @@ namespace KazGame.Enemies
 
         private void Awake()
         {
-            hp = maxHp;
+            hp = maxHp * KazGame.Difficulty.DifficultySettings.HpMultiplier;
             visual = new GameObject("Visual").transform;
             visual.SetParent(transform, false);
             GameObject model = Resources.Load<GameObject>("Models/slime");
@@ -201,8 +201,9 @@ namespace KazGame.Enemies
             if (dist <= attackRange && attackTimer <= 0f)
             {
                 attackTimer = attackCooldown;
-                Debug.Log("スライムの攻撃！ " + attackDamage + "ダメージ");
-                global::KazGame.Player.PlayerHealth.DamagePlayer(attackDamage);
+                float scaledDamage = attackDamage * KazGame.Difficulty.DifficultySettings.DamageMultiplier;
+                Debug.Log("スライムの攻撃！ " + scaledDamage + "ダメージ");
+                global::KazGame.Player.PlayerHealth.DamagePlayer(scaledDamage);
             }
             if (flashTimer > 0f)
             {
@@ -325,6 +326,8 @@ namespace KazGame.Enemies
                 Destroy(p, 0.7f);
             }
         }
+
+        public void RescaleHp(float ratio) { hp *= ratio; }
 
         public void TakeDamage(KazGame.Core.DamageInfo info)
         {

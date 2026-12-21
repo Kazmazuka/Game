@@ -25,7 +25,7 @@ namespace KazGame.Enemies
     {
         // ------------------------------------------------------------ 仕様数値
         public const string BossName = "石の守護者";
-        public const float MaxHp = 600f;
+        public static float MaxHp { get { return 600f * KazGame.Difficulty.DifficultySettings.HpMultiplier; } }
 
         public const float AggroRange = 18f;          // この距離にプレイヤーが入ると戦闘開始
         public const float LoseRange = 45f;           // これ以上離れたらリセット
@@ -35,14 +35,14 @@ namespace KazGame.Enemies
 
         public const float SlamTriggerRange = 4.5f;   // 叩きつけを使う距離
         public const float SlamRadius = 4f;
-        public const float SlamDamage = 25f;
+        public static float SlamDamage { get { return 25f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
         public const float SlamTelegraph = 0.8f;      // 予兆リング表示時間
         public const float SlamForwardOffset = 1.2f;  // 衝撃中心は正面1.2m（拳が叩きつける位置）
 
         public const float RockMinRange = 6.5f;
         public const float RockMaxRange = 32f;
         public const float RockRadius = 2f;
-        public const float RockDamage = 15f;
+        public static float RockDamage { get { return 15f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
 
         public const float SwingRange = 4.6f;         // スライム(3.2m)より少し広い
         public const float SwingAngle = 60f;
@@ -660,6 +660,8 @@ namespace KazGame.Enemies
         }
 
         // ============================================================ ダメージ
+        public void RescaleHp(float ratio) { hp *= ratio; shownFrac = Mathf.Clamp01(hp / MaxHp); }
+
         public void TakeDamage(DamageInfo info)
         {
             Vector3 p = info.Point;
