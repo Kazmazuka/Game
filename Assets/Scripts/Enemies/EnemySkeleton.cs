@@ -7,11 +7,11 @@ namespace KazGame.Enemies
     public sealed class EnemySkeleton : EnemyBase
     {
         public const float Hp = 100f;
-        public const float Speed = 2.0f;
-        public const float AttackRange = 1.8f;
+        public const float Speed = 2.8f;
+        public const float AttackRange = 2.0f;
         public const float Damage = 14f;
-        public const float Windup = 0.55f;
-        public const float Recover = 0.7f;
+        public const float Windup = 0.32f;
+        public const float Recover = 0.45f;
 
         static readonly Color Bone = new Color(0.86f, 0.83f, 0.70f);
         static readonly Color BoneDark = new Color(0.62f, 0.58f, 0.46f);
@@ -22,7 +22,7 @@ namespace KazGame.Enemies
         protected override float MaxHp { get { return Hp; } }
         protected override float Radius { get { return 0.35f; } }
         protected override float Height { get { return 1.8f; } }
-        protected override float DetectRange { get { return 11f; } }
+        protected override float DetectRange { get { return 14f; } }
         protected override Color[] DeathPalette { get { return Palette; } }
 
         Transform armL, armR, legL, legR;

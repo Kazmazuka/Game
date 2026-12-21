@@ -53,7 +53,7 @@ namespace KazGame.Weapons
         public ComboStage stage2 = new ComboStage(0.11f, 0.09f, 0.24f,
             new Vector3(-5f, -20f, 50f), new Vector3(-0.22f, -0.02f, 0.02f),
             new Vector3(45f, 20f, -60f), new Vector3(0.10f, -0.08f, 0.12f), 1f);
-        public ComboStage stage3 = new ComboStage(0.20f, 0.09f, 0.36f,
+        public ComboStage stage3 = new ComboStage(0.20f, 0.09f, 0.60f,
             new Vector3(-60f, 0f, -5f), new Vector3(-0.06f, 0.14f, -0.06f),
             new Vector3(95f, -5f, 5f), new Vector3(-0.16f, -0.16f, 0.16f), 1f);
         [Tooltip("振り終わった後、次の段を受け付ける秒数")]
@@ -67,6 +67,8 @@ namespace KazGame.Weapons
         [Min(0f)] public float plungeDamageMultiplier = 1.8f;
         [Min(0f)] public float plungeRadius = 3.5f;
         [Min(0.05f)] public float plungeRiseTime = 0.25f;
+        [Tooltip("落下突き中の剣の拡大率")]
+        [Min(0.1f)] public float plungeScale = 1.35f;
 
         [Header("Idle")]
         [Min(0f)] public float breatheSpeed = 1.6f;
@@ -701,9 +703,11 @@ namespace KazGame.Weapons
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(plungeTime / length));
                 transform.localPosition = Vector3.Lerp(plungeFromPos, plungeToPos, k);
                 transform.localRotation = Quaternion.Slerp(plungeFromRot, plungeToRot, k);
+                transform.localScale = Vector3.one * plungeScale;
                 return;
             }
 
+            transform.localScale = Vector3.one;
             float breath = Mathf.Sin(Time.time * breatheSpeed);
 
             Vector3 deltaEuler = swingEuler + new Vector3(swayAngle.x, swayAngle.y, breath * breatheRoll);
