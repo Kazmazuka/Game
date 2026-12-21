@@ -222,7 +222,7 @@ namespace KazGame.Weapons
             else
             {
                 Texture2D icon = ItemIconFactory.GetTexture(equipped);
-                // アイコンは16x16（協力者剣は32x32）なのでピクセルを倍にして同じ実寸にする
+                // アイコン解像度に合わせてピクセルサイズを調整し、同じ実寸にする
                 float iconPixelSize = pixelSize * 32f / Mathf.Max(1, icon != null ? icon.width : 16);
                 newMesh = PixelExtrudeMesh.Build(icon, iconPixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
             }
@@ -341,7 +341,7 @@ namespace KazGame.Weapons
             swingTimer += dt * Mathf.Max(swingSpeed, 0.1f);
             if (prevTimer < windup && swingTimer >= windup)
             {
-                SlashArc.Spawn(transform.parent);
+                SlashArc.Spawn(transform.parent, transform.localPosition);
             }
 
             if (swingTimer < windup)
@@ -411,17 +411,22 @@ namespace KazGame.Weapons
     {
         private float age;
         private const float Life = 0.38f;
+        private const float SlashAngle = 75f; // 斬撃の角度（従来45°前後→75°）
+        private Vector3 basePosition;
         private MeshRenderer meshRenderer;
         private Material material;
 
-        public static void Spawn(Transform cameraTransform)
+        // swordLocalPosition: 剣（ビューモデル）のカメラ空間位置。斬撃は剣の位置から出す
+        public static void Spawn(Transform cameraTransform, Vector3 swordLocalPosition)
         {
             if (cameraTransform == null) return;
             var go = new GameObject("SlashArc");
             go.transform.SetParent(cameraTransform, false);
-            go.transform.localPosition = new Vector3(0.32f, -0.05f, 0.9f);
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, -35f);
-            go.AddComponent<SlashArc>();
+            SlashArc arc = go.AddComponent<SlashArc>();
+            // 剣の柄元より少し刃側（右・上・奥）から発生させる
+            arc.basePosition = swordLocalPosition + new Vector3(0.08f, 0.18f, 0.35f);
+            go.transform.localPosition = arc.basePosition;
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, SlashAngle);
         }
 
         private void Awake()
@@ -462,8 +467,9 @@ namespace KazGame.Weapons
             }
             float scale = 0.85f + 0.2f * t;
             transform.localScale = new Vector3(scale, scale, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, 40f);
-            transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(0.8f, 2.2f, t));
+            transform.localRotation = Quaternion.Euler(0f, 0f, SlashAngle);
+            // 剣の位置から手前→奥へ飛ぶ（x,yは剣の位置を維持）
+            transform.localPosition = basePosition + new Vector3(0f, 0f, Mathf.Lerp(0f, 1.4f, t));
             Color c = material.color;
             c.a = 1f - t;
             material.color = c;

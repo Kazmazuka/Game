@@ -5,13 +5,14 @@ using UnityEngine;
 namespace KazGame.Items
 {
     /// <summary>
-    /// コードでドット絵アイコン(16x16)を描き、インベントリ用 Texture2D と、
+    /// コードでドット絵アイコン(論理16x16を48x48で描画)を描き、インベントリ用 Texture2D と、
     /// 既存の PixelExtrudeMesh で作る厚み付きメッシュ（ドロップ品用）をキャッシュして返す。
     /// 画像アセット不要。メッシュは頂点カラー方式なので、既存の頂点カラーシェーダーで描画する。
     /// </summary>
     public static class ItemIconFactory
     {
-        public const int Size = 16;
+        public const int Size = 16; // 論理座標系
+        public const int Resolution = 48; // 実テクスチャ解像度（斜めのギザギザ軽減）
 
         private static readonly Dictionary<string, Texture2D> Textures = new Dictionary<string, Texture2D>();
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
@@ -54,7 +55,7 @@ namespace KazGame.Items
             Mesh mesh;
             if (!Meshes.TryGetValue(key, out mesh) || mesh == null)
             {
-                mesh = PixelExtrudeMesh.Build(GetTexture(item), ItemSettings.PixelSize, ItemSettings.Thickness);
+                mesh = PixelExtrudeMesh.Build(GetTexture(item), ItemSettings.PixelSize * Size / Resolution, ItemSettings.Thickness);
                 Meshes[key] = mesh;
             }
             return mesh;
@@ -258,57 +259,56 @@ namespace KazGame.Items
 
         private sealed class PixelCanvas
         {
-            private readonly Color32[] px = new Color32[Size * Size];
+            private const int Scale = Resolution / Size; // 3
+            private readonly Color32[] px = new Color32[Resolution * Resolution];
+
+            private void SetHi(int x, int y, Color32 color)
+            {
+                if (x < 0 || y < 0 || x >= Resolution || y >= Resolution) return;
+                px[y * Resolution + x] = color;
+            }
 
             public void Set(int x, int y, Color32 color)
             {
-                if (x < 0 || y < 0 || x >= Size || y >= Size)
-                {
-                    return;
-                }
-                px[y * Size + x] = color;
+                for (int dy = 0; dy < Scale; dy++)
+                    for (int dx = 0; dx < Scale; dx++)
+                        SetHi(x * Scale + dx, y * Scale + dy, color);
             }
 
+            // 線分からの距離で塗る（斜めでも1px刻みの滑らかな縁になる）
             public void Line(int x0, int y0, int x1, int y1, Color32 color)
             {
-                int dx = Mathf.Abs(x1 - x0);
-                int dy = Mathf.Abs(y1 - y0);
-                int sx = x0 < x1 ? 1 : -1;
-                int sy = y0 < y1 ? 1 : -1;
-                int err = dx - dy;
-                while (true)
+                float ax = (x0 + 0.5f) * Scale, ay = (y0 + 0.5f) * Scale;
+                float bx = (x1 + 0.5f) * Scale, by = (y1 + 0.5f) * Scale;
+                float radius = Scale * 0.5f;
+                int minX = Mathf.FloorToInt(Mathf.Min(ax, bx) - radius - 1);
+                int maxX = Mathf.CeilToInt(Mathf.Max(ax, bx) + radius + 1);
+                int minY = Mathf.FloorToInt(Mathf.Min(ay, by) - radius - 1);
+                int maxY = Mathf.CeilToInt(Mathf.Max(ay, by) + radius + 1);
+                float vx = bx - ax, vy = by - ay;
+                float len2 = vx * vx + vy * vy;
+                for (int y = minY; y <= maxY; y++)
                 {
-                    Set(x0, y0, color);
-                    if (x0 == x1 && y0 == y1)
+                    for (int x = minX; x <= maxX; x++)
                     {
-                        break;
-                    }
-                    int e2 = 2 * err;
-                    if (e2 > -dy)
-                    {
-                        err -= dy;
-                        x0 += sx;
-                    }
-                    if (e2 < dx)
-                    {
-                        err += dx;
-                        y0 += sy;
+                        float t = len2 > 0f ? Mathf.Clamp01(((x + 0.5f - ax) * vx + (y + 0.5f - ay) * vy) / len2) : 0f;
+                        float dx = x + 0.5f - (ax + vx * t);
+                        float dy = y + 0.5f - (ay + vy * t);
+                        if (dx * dx + dy * dy <= radius * radius) SetHi(x, y, color);
                     }
                 }
             }
 
             public void Disc(float cx, float cy, float r, Color32 color)
             {
-                for (int y = 0; y < Size; y++)
+                float hx = (cx + 0.5f) * Scale, hy = (cy + 0.5f) * Scale, hr = r * Scale;
+                for (int y = 0; y < Resolution; y++)
                 {
-                    for (int x = 0; x < Size; x++)
+                    for (int x = 0; x < Resolution; x++)
                     {
-                        float dx = x - cx;
-                        float dy = y - cy;
-                        if (dx * dx + dy * dy <= r * r)
-                        {
-                            px[y * Size + x] = color;
-                        }
+                        float dx = x + 0.5f - hx;
+                        float dy = y + 0.5f - hy;
+                        if (dx * dx + dy * dy <= hr * hr) px[y * Resolution + x] = color;
                     }
                 }
             }
@@ -316,42 +316,38 @@ namespace KazGame.Items
             /// <summary>y がこの値未満の行を透明にする。</summary>
             public void ClearBelow(int yLimit)
             {
-                for (int y = 0; y < yLimit && y < Size; y++)
-                {
-                    for (int x = 0; x < Size; x++)
-                    {
-                        px[y * Size + x] = new Color32(0, 0, 0, 0);
-                    }
-                }
+                int hi = Mathf.Min(yLimit * Scale, Resolution);
+                for (int y = 0; y < hi; y++)
+                    for (int x = 0; x < Resolution; x++)
+                        px[y * Resolution + x] = new Color32(0, 0, 0, 0);
             }
 
+            // 輪郭は実解像度で1px（従来の1/3の太さ）にして黒いギザギザを抑える
             public void AddOutline(Color32 color)
             {
                 Color32[] src = (Color32[])px.Clone();
-                for (int y = 0; y < Size; y++)
+                for (int y = 0; y < Resolution; y++)
                 {
-                    for (int x = 0; x < Size; x++)
+                    for (int x = 0; x < Resolution; x++)
                     {
-                        if (src[y * Size + x].a != 0)
-                        {
-                            continue;
-                        }
+                        if (src[y * Resolution + x].a != 0) continue;
                         bool near =
-                            (x > 0 && src[y * Size + x - 1].a != 0) ||
-                            (x < Size - 1 && src[y * Size + x + 1].a != 0) ||
-                            (y > 0 && src[(y - 1) * Size + x].a != 0) ||
-                            (y < Size - 1 && src[(y + 1) * Size + x].a != 0);
-                        if (near)
-                        {
-                            px[y * Size + x] = color;
-                        }
+                            (x > 0 && src[y * Resolution + x - 1].a != 0) ||
+                            (x < Resolution - 1 && src[y * Resolution + x + 1].a != 0) ||
+                            (y > 0 && src[(y - 1) * Resolution + x].a != 0) ||
+                            (y < Resolution - 1 && src[(y + 1) * Resolution + x].a != 0) ||
+                            (x > 0 && y > 0 && src[(y - 1) * Resolution + x - 1].a != 0) ||
+                            (x < Resolution - 1 && y > 0 && src[(y - 1) * Resolution + x + 1].a != 0) ||
+                            (x > 0 && y < Resolution - 1 && src[(y + 1) * Resolution + x - 1].a != 0) ||
+                            (x < Resolution - 1 && y < Resolution - 1 && src[(y + 1) * Resolution + x + 1].a != 0);
+                        if (near) px[y * Resolution + x] = color;
                     }
                 }
             }
 
             public Texture2D ToTexture(string name)
             {
-                Texture2D tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+                Texture2D tex = new Texture2D(Resolution, Resolution, TextureFormat.RGBA32, false);
                 tex.name = name;
                 tex.filterMode = FilterMode.Point;
                 tex.wrapMode = TextureWrapMode.Clamp;

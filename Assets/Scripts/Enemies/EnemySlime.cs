@@ -190,7 +190,7 @@ namespace KazGame.Enemies
             float hop = Mathf.Abs(Mathf.Sin(hopPhase));
             if (dist > attackRange)
             {
-                transform.position += to.normalized * moveSpeed * hop * Time.deltaTime;
+                MoveWithWallCollision(to.normalized * moveSpeed * hop * Time.deltaTime);
             }
             visual.localPosition = new Vector3(0f, hop * 0.35f, 0f);
             float squash = 1f - hop * 0.25f;
@@ -212,6 +212,79 @@ namespace KazGame.Enemies
                     {
                         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.78f));
                     }
+                }
+            }
+        }
+
+
+        // 壁を貫通しない移動: 球キャストで先読みし、ぶつかったら壁沿いに滑る
+        private void MoveWithWallCollision(Vector3 delta)
+        {
+            if (delta.sqrMagnitude < 0.0000001f) return;
+            Vector3 origin = transform.position + Vector3.up * 0.45f;
+            const float radius = 0.4f;
+            RaycastHit hit;
+            if (Physics.SphereCast(origin, radius, delta.normalized, out hit, delta.magnitude + 0.02f,
+                    ~0, QueryTriggerInteraction.Ignore) && !IsPassThrough(hit.collider))
+            {
+                // 壁の手前まで進む
+                float allowed = Mathf.Max(0f, hit.distance - 0.02f);
+                transform.position += delta.normalized * allowed;
+                // 残りを壁面に沿って滑らせる（水平成分のみ）
+                Vector3 rest = delta - delta.normalized * allowed;
+                Vector3 normal = hit.normal; normal.y = 0f;
+                if (normal.sqrMagnitude > 0.001f)
+                {
+                    normal.Normalize();
+                    Vector3 slide = rest - normal * Vector3.Dot(rest, normal);
+                    slide.y = 0f;
+                    if (slide.sqrMagnitude > 0.0000001f)
+                    {
+                        Vector3 o2 = transform.position + Vector3.up * 0.45f;
+                        RaycastHit hit2;
+                        if (Physics.SphereCast(o2, radius, slide.normalized, out hit2, slide.magnitude + 0.02f,
+                                ~0, QueryTriggerInteraction.Ignore) && !IsPassThrough(hit2.collider))
+                        {
+                            transform.position += slide.normalized * Mathf.Max(0f, hit2.distance - 0.02f);
+                        }
+                        else
+                        {
+                            transform.position += slide;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                transform.position += delta;
+            }
+            DepenetrateWalls(radius);
+        }
+
+        private bool IsPassThrough(Collider col)
+        {
+            if (col == null) return true;
+            if (col.transform.IsChildOf(transform)) return true; // 自分
+            if (player != null && col.transform.IsChildOf(player)) return true; // プレイヤーには寄れる
+            if (col.GetComponentInParent<EnemySlime>() != null) return true; // 他スライム
+            return false;
+        }
+
+        // 万一壁にめり込んだら水平方向へ押し出す
+        private void DepenetrateWalls(float radius)
+        {
+            Vector3 center = transform.position + Vector3.up * 0.45f;
+            Collider[] cols = Physics.OverlapSphere(center, radius, ~0, QueryTriggerInteraction.Ignore);
+            foreach (Collider col in cols)
+            {
+                if (IsPassThrough(col)) continue;
+                Vector3 dir; float depth;
+                if (Physics.ComputePenetration(GetComponent<Collider>(), transform.position, transform.rotation,
+                        col, col.transform.position, col.transform.rotation, out dir, out depth))
+                {
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude > 0.001f)
+                        transform.position += dir.normalized * (depth + 0.01f);
                 }
             }
         }
