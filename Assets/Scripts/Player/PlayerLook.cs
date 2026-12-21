@@ -26,7 +26,7 @@ namespace KazGame.Player
 
         [Header("Head Bob")]
         [Tooltip("歩行揺れの全体の強さ。1で標準、0で無効")]
-        [Range(0f, 3f)] public float bobStrength = 0.8f;
+        [Range(0f, 3f)] public float bobStrength = 0.45f;
         [Tooltip("左右の揺れ1周期の距離 (m)。上下はこの半分の周期")]
         [Min(0.1f)] public float strideLength = 3.2f;
         [Tooltip("上下の揺れ幅 (m)")]
