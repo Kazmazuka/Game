@@ -75,6 +75,12 @@ namespace KazGame.Weapons
 
         private bool swinging;
         private float swingTimer;
+        private SlashTrail slashTrail;
+
+        /// <summary>振り下ろし進行度 0～1（振り下ろし中以外は -1）。斬撃トレイル等の同期用。</summary>
+        public float StrikeProgress { get; private set; } = -1f;
+        /// <summary>戻り進行度 0～1（戻り中以外は -1）。</summary>
+        public float RecoverProgress { get; private set; } = -1f;
         private Vector3 swingEuler;
         private Vector3 swingOffset;
 
@@ -330,6 +336,9 @@ namespace KazGame.Weapons
             {
                 swingEuler = Vector3.zero;
                 swingOffset = Vector3.zero;
+                StrikeProgress = -1f;
+                RecoverProgress = -1f;
+                SetSlashTrail(0f, 0f);
                 return;
             }
 
@@ -337,12 +346,7 @@ namespace KazGame.Weapons
             float strike = Mathf.Max(strikeTime, 0.01f);
             float recover = Mathf.Max(recoverTime, 0.01f);
 
-            float prevTimer = swingTimer;
             swingTimer += dt * Mathf.Max(swingSpeed, 0.1f);
-            if (prevTimer < windup && swingTimer >= windup)
-            {
-                SlashArc.Spawn(transform.parent, transform.localPosition);
-            }
 
             if (swingTimer < windup)
             {
@@ -351,6 +355,9 @@ namespace KazGame.Weapons
                 float k = 1f - (1f - t) * (1f - t);
                 swingEuler = Vector3.Lerp(Vector3.zero, windupEuler, k);
                 swingOffset = Vector3.Lerp(Vector3.zero, windupOffset, k);
+                StrikeProgress = -1f;
+                RecoverProgress = -1f;
+                SetSlashTrail(0f, 0f); // 振りかぶり中は出さない
             }
             else if (swingTimer < windup + strike)
             {
@@ -359,6 +366,10 @@ namespace KazGame.Weapons
                 float k = t * t;
                 swingEuler = Vector3.Lerp(windupEuler, strikeEuler, k);
                 swingOffset = Vector3.Lerp(windupOffset, strikeOffset, k);
+                StrikeProgress = k;
+                RecoverProgress = -1f;
+                // 振っている最中に、刃の動きに合わせて弧が掃く
+                SetSlashTrail(k, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.3f)));
             }
             else if (swingTimer < windup + strike + recover)
             {
@@ -367,13 +378,32 @@ namespace KazGame.Weapons
                 float k = Mathf.SmoothStep(0f, 1f, t);
                 swingEuler = Vector3.Lerp(strikeEuler, Vector3.zero, k);
                 swingOffset = Vector3.Lerp(strikeOffset, Vector3.zero, k);
+                StrikeProgress = -1f;
+                RecoverProgress = t;
+                // 振り終わった弧は飛ばず、その場で戻りの前半に消える
+                SetSlashTrail(1f, 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f)));
             }
             else
             {
                 swinging = false;
                 swingEuler = Vector3.zero;
                 swingOffset = Vector3.zero;
+                StrikeProgress = -1f;
+                RecoverProgress = -1f;
+                SetSlashTrail(0f, 0f);
             }
+        }
+
+        private void SetSlashTrail(float progress, float alpha)
+        {
+            if (slashTrail == null)
+            {
+                if (transform.parent == null || alpha <= 0f) return;
+                var go = new GameObject("SlashTrail");
+                go.transform.SetParent(transform.parent, false);
+                slashTrail = go.AddComponent<SlashTrail>();
+            }
+            slashTrail.SetTrail(progress, alpha);
         }
 
         private void UpdateSway(Vector2 lookDelta, float dt)
@@ -406,90 +436,88 @@ namespace KazGame.Weapons
         }
     }
 
-    /// <summary>振り下ろしに合わせて出る斬撃の弧エフェクト（カメラ空間、短命）。</summary>
-    public class SlashArc : MonoBehaviour
+    /// <summary>
+    /// 振っている最中だけ出る斬撃トレイル（カメラ空間）。
+    /// 振り下ろしの進行度に合わせて三日月状の弧が刃の軌跡を掃き、
+    /// 振り終わったら飛ばずにその場で消える。WeaponViewmodel が毎フレーム駆動する。
+    /// </summary>
+    public class SlashTrail : MonoBehaviour
     {
-        private float age;
-        private const float Life = 0.38f;
-        private const float SlashAngle = 60f; // 斬撃の角度
-        private Vector3 basePosition;
+        private const int Segments = 28;
+        private const float StartAngle = 100f; // 掃き始め（度）
+        private const float EndAngle = 20f;    // 掃き終わり（平均60°の向き）
+        private const float InnerRadius = 0.28f;
+        private const float OuterRadius = 0.78f;
+        private static readonly Vector3 Center = new Vector3(0.08f, -0.02f, 0.95f);
+
+        private Mesh mesh;
         private MeshRenderer meshRenderer;
         private Material material;
-
-        // swordLocalPosition: 剣（ビューモデル）のカメラ空間位置。斬撃は剣の位置から出す
-        public static void Spawn(Transform cameraTransform, Vector3 swordLocalPosition)
-        {
-            if (cameraTransform == null) return;
-            var go = new GameObject("SlashArc");
-            go.transform.SetParent(cameraTransform, false);
-            SlashArc arc = go.AddComponent<SlashArc>();
-            // 剣位置と画面中央の中間あたりから発生させる
-            Vector3 swordOffset = swordLocalPosition + new Vector3(0.08f, 0.18f, 0.35f);
-            arc.basePosition = new Vector3(swordOffset.x * 0.5f, swordOffset.y * 0.5f, swordOffset.z); // 中央と剣位置の中間
-            go.transform.localPosition = arc.basePosition;
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, SlashAngle);
-        }
+        private readonly Vector3[] vertices = new Vector3[(Segments + 1) * 2];
+        private readonly Color[] colors = new Color[(Segments + 1) * 2];
+        private readonly int[] triangles = new int[Segments * 6];
 
         private void Awake()
         {
-            // 細長い斜めの光の筋。手前から奥へ飛ぶ。
-            var mesh = new Mesh { name = "SlashStreak" };
-            mesh.vertices = new[]
+            mesh = new Mesh { name = "SlashTrail" };
+            mesh.MarkDynamic();
+            for (int i = 0; i < Segments; i++)
             {
-                new Vector3(-0.4f, -0.025f, 0f), new Vector3(0.4f, -0.025f, 0f),
-                new Vector3(-0.4f, 0.025f, 0f), new Vector3(0.4f, 0.025f, 0f)
-            };
-            mesh.colors = new[]
-            {
-                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.45f),
-                new Color(0.8f, 0.92f, 1f, 0f), new Color(0.8f, 0.92f, 1f, 0.45f)
-            };
-            mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
+                int v = i * 2;
+                int t = i * 6;
+                triangles[t] = v; triangles[t + 1] = v + 2; triangles[t + 2] = v + 1;
+                triangles[t + 3] = v + 1; triangles[t + 4] = v + 2; triangles[t + 5] = v + 3;
+            }
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
             var filter = gameObject.AddComponent<MeshFilter>();
             filter.sharedMesh = mesh;
             meshRenderer = gameObject.AddComponent<MeshRenderer>();
-            Shader shader = Shader.Find("Sprites/Default");
-            material = new Material(shader) { renderQueue = 4000 };
+            material = new Material(Shader.Find("Sprites/Default")) { renderQueue = 4000 };
             meshRenderer.sharedMaterial = material;
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
             meshRenderer.allowOcclusionWhenDynamic = false;
-            // 最初のフレームからいきなり出ないよう、透明・短い状態で開始する
-            Color c0 = material.color;
-            c0.a = 0f;
-            material.color = c0;
-            transform.localScale = new Vector3(0.1f, 0.4f, 1f);
+            meshRenderer.enabled = false;
+            transform.localPosition = Center;
+            transform.localRotation = Quaternion.identity;
         }
 
-        private void Update()
+        private void OnDestroy()
         {
-            age += Time.deltaTime;
-            float t = age / Life;
-            if (t >= 1f)
+            if (mesh != null) Destroy(mesh);
+            if (material != null) Destroy(material);
+        }
+
+        /// <param name="progress">振り下ろし進行度 0～1（ポーズと同じイージング済み）</param>
+        /// <param name="alpha">全体の濃さ 0～1</param>
+        public void SetTrail(float progress, float alpha)
+        {
+            if (meshRenderer == null) return;
+            if (alpha <= 0.001f || progress <= 0.001f)
             {
-                Destroy(gameObject);
+                meshRenderer.enabled = false;
                 return;
             }
-            // 出現: 最初の25%でフェードイン、30%までに剣側から長さが伸びる。
-            // その後は手前→奥へ飛びながらフェードアウトする。
-            float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.25f));
-            float fadeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.55f) / 0.45f));
-            float grow = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.3f), 3f); // ease-out
-            float baseScale = 0.85f + 0.2f * t;
-            float lengthScale = baseScale * Mathf.Lerp(0.12f, 1f, grow);
-            float thicknessScale = baseScale * Mathf.Lerp(0.4f, 1f, fadeIn);
-            transform.localScale = new Vector3(lengthScale, thicknessScale, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, SlashAngle);
-            // 明るい剣側の端（+X端）を固定して、反対側へ伸びるように中心をずらす
-            Vector3 dir = transform.localRotation * Vector3.right;
-            Vector3 anchorOffset = dir * (0.4f * (baseScale - lengthScale));
-            // 剣の位置から手前→奥へ飛ぶ（x,yは剣の位置を維持）
-            transform.localPosition = basePosition + anchorOffset
-                + new Vector3(0f, 0f, Mathf.Lerp(0f, 1.4f, t * t));
-            Color c = material.color;
-            c.a = fadeIn * fadeOut;
-            material.color = c;
+            meshRenderer.enabled = true;
+            float leadAngle = Mathf.Lerp(StartAngle, EndAngle, Mathf.Clamp01(progress));
+            for (int i = 0; i <= Segments; i++)
+            {
+                float f = (float)i / Segments; // 0=掃き始め(古い) 1=刃先側(新しい)
+                float angle = Mathf.Lerp(StartAngle, leadAngle, f) * Mathf.Deg2Rad;
+                Vector3 dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                // 両端を細くして三日月らしく
+                float taper = Mathf.Sin(Mathf.Clamp01(f * 1.15f) * Mathf.PI * 0.5f);
+                float inner = Mathf.Lerp(OuterRadius, InnerRadius, taper);
+                vertices[i * 2] = dir * inner;
+                vertices[i * 2 + 1] = dir * OuterRadius;
+                float a = Mathf.Pow(f, 1.5f) * 0.55f * alpha;
+                colors[i * 2] = new Color(0.8f, 0.92f, 1f, a * 0.35f);
+                colors[i * 2 + 1] = new Color(0.8f, 0.92f, 1f, a);
+            }
+            mesh.vertices = vertices;
+            mesh.colors = colors;
+            mesh.triangles = triangles;
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20f);
         }
     }
 }
