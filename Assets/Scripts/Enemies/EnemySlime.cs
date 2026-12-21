@@ -243,7 +243,7 @@ namespace KazGame.Enemies
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
                 p.GetComponent<Renderer>().sharedMaterial = m;
                 Rigidbody rb = p.AddComponent<Rigidbody>();
-                rb.velocity = new Vector3(UnityEngine.Random.Range(-2f, 2f), UnityEngine.Random.Range(2f, 4.5f), UnityEngine.Random.Range(-2f, 2f));
+                rb.linearVelocity = new Vector3(UnityEngine.Random.Range(-2f, 2f), UnityEngine.Random.Range(2f, 4.5f), UnityEngine.Random.Range(-2f, 2f));
                 Destroy(p, 0.7f);
             }
         }
