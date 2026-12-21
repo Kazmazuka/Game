@@ -15,6 +15,8 @@ namespace KazGame.Floors
         public static int CurrentFloor { get; private set; } = 1;
         public static int ClearCount { get; private set; }
         public static bool IsFinalFloor => CurrentFloor >= FinalFloor;
+        /// <summary>GameLoopの起動差し戻し・死亡帰還では「探索を中断した」を出さない。</summary>
+        public static bool SuppressNextInterruptToast;
         /// <summary>階層の値が変わった時（引数 = 新しい階層 1..3）。</summary>
         public static event Action<int> FloorChanged;
         /// <summary>脱出して1周クリアした時（引数 = クリア回数）。</summary>
@@ -36,6 +38,7 @@ namespace KazGame.Floors
             _instance = null;
             CurrentFloor = 1;
             ClearCount = 0;
+            SuppressNextInterruptToast = false;
             FloorChanged = null;
             RunCleared = null;
         }
@@ -113,7 +116,8 @@ namespace KazGame.Floors
             if (_wasInDungeon && !inDungeon)
             {
                 Interrupt(); // F8 などで拠点へ戻った
-                _hud.Toast("探索を中断した");
+                if (!SuppressNextInterruptToast) _hud.Toast("探索を中断した");
+                SuppressNextInterruptToast = false;
             }
             _wasInDungeon = inDungeon;
 
