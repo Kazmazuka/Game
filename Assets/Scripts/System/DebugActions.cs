@@ -20,7 +20,7 @@ namespace KazGame.Core
     /// アクション一覧:
     ///   state                                  状態ダンプ（位置/HP/MP/装備/敵数など）
     ///   swing                                  左クリックと同じ振り（魔法も発動）
-    ///   interact                               左クリックインタラクト（宝箱&gt;ドロップ拾い&gt;鍛冶）
+    ///   interact                               右タップインタラクト（宝箱&gt;ドロップ拾い&gt;鍛冶）
     ///   move_forward/back/left/right           value秒だけ移動（既定1秒）
     ///   move                                   (x,y)方向へ value秒移動（x:左右 y:前後）
     ///   stop_move                              デバッグ移動を止める

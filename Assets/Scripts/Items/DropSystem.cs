@@ -11,7 +11,7 @@ namespace KazGame.Items
     /// </summary>
     public static class DropSystem
     {
-        private const float ClearRadius = 0.35f;
+        private const float ClearRadius = 0.55f;
 
         /// <summary>抽選して1〜2個ドロップする。</summary>
         public static void SpawnDrop(Vector3 position)
@@ -86,7 +86,7 @@ namespace KazGame.Items
                 if (toPlayer.sqrMagnitude > 0.01f)
                 {
                     toPlayer.Normalize();
-                    for (float d = 0.4f; d <= 2.4f; d += 0.4f)
+                    for (float d = 0.4f; d <= 3.6f; d += 0.4f)
                     {
                         Vector3 cand = origin + toPlayer * d;
                         Vector3 candLand = new Vector3(cand.x, FindGroundY(cand), cand.z);
@@ -99,7 +99,7 @@ namespace KazGame.Items
             }
 
             // 周囲リング状に開けた場所を探す
-            for (float radius = 0.5f; radius <= 2.5f; radius += 0.5f)
+            for (float radius = 0.5f; radius <= 4.0f; radius += 0.5f)
             {
                 for (int i = 0; i < 8; i++)
                 {
@@ -109,6 +109,26 @@ namespace KazGame.Items
                     if (IsClear(candLand + Vector3.up * ItemSettings.HoverHeight))
                     {
                         return candLand;
+                    }
+                }
+            }
+
+            // 最終手段: プレイヤー足元周辺の開けた床（壁内埋没を確実に解消）
+            if (cam != null)
+            {
+                Vector3 feet = cam.transform.position;
+                feet.y -= 1.6f;
+                for (float radius = 0.6f; radius <= 2.4f; radius += 0.6f)
+                {
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float angle = i * Mathf.PI * 0.25f;
+                        Vector3 cand = feet + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                        Vector3 candLand = new Vector3(cand.x, FindGroundY(cand), cand.z);
+                        if (IsClear(candLand + Vector3.up * ItemSettings.HoverHeight))
+                        {
+                            return candLand;
+                        }
                     }
                 }
             }

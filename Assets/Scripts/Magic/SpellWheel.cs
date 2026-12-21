@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using KazGame.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,7 +9,7 @@ namespace KazGame.Magic
     /// スペルホイール。Q または右クリックの長押しで円形メニューを表示し、
     /// マウスの移動量（仮想ポインタ）で魔法を選び、離すとその魔法のON/OFFを切り替える。
     /// 複数の魔法を同時にONにでき、振るとONの魔法が全部発動する（MPは合計消費）。
-    /// ホイール表示中に左クリックでも即トグルできる（開いたまま複数切り替え可能）。
+    /// 長押し中にドラッグでセクターをなぞると、入るたびにON/OFFが切り替わり複数選択できる。右タップはインタラクト（InteractClick）。
     /// 使える魔法が1つだけのときは従来どおり常時ON（トグルで消えない）。
     /// 押している間は PlayerLook を（型名で探して）無効化し、視点移動を止める。カーソルはロックしたまま。
     /// </summary>
@@ -169,6 +170,7 @@ namespace KazGame.Magic
         private Vector2 pointer;
         private int hovered = -1;
         private bool toggledThisHold;
+        private int lastDragSector = -2;
         private float openAnim;
 
         private MonoBehaviour look;
@@ -232,7 +234,7 @@ namespace KazGame.Magic
                     wantHold = true;
                 }
 
-                if (MagicSettings.WheelUseRightMouse && mouse != null && mouse.rightButton.isPressed)
+                if (MagicSettings.WheelUseRightMouse && InteractClick.WheelHold)
                 {
                     wantHold = true;
                 }
@@ -253,20 +255,25 @@ namespace KazGame.Magic
                     pointer = Vector2.ClampMagnitude(pointer, Mathf.Max(1f, MagicSettings.WheelPointerRadius));
                 }
 
-                UpdateHovered();
-
-                // 表示中に左クリックで即トグル（開いたまま複数切り替え）
-                if (IsOpen && hovered >= 0 && mouse != null && mouse.leftButton.wasPressedThisFrame)
-                {
-                    var list = WeaponSpellResolver.AvailableSpells;
-                    SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
-                    ToggleKind(list[SelectedIndex].Kind);
-                    toggledThisHold = true;
-                }
-
-                if (!IsOpen && holdTimer >= MagicSettings.WheelHoldDelay)
+                if (!IsOpen && (holdTimer >= MagicSettings.WheelHoldDelay || InteractClick.WheelHold))
                 {
                     IsOpen = true;
+                }
+
+                UpdateHovered();
+
+                // ドラッグでセクターに入るたびにON/OFFトグル（1回の長押しで複数選択可）。
+                // 中央（デッドゾーン）に戻るとリセットされ、再入場でまたトグルする。
+                if (IsOpen && hovered != lastDragSector)
+                {
+                    lastDragSector = hovered;
+                    if (hovered >= 0)
+                    {
+                        var list = WeaponSpellResolver.AvailableSpells;
+                        SelectedIndex = Mathf.Clamp(hovered, 0, list.Count - 1);
+                        ToggleKind(list[SelectedIndex].Kind);
+                        toggledThisHold = true;
+                    }
                 }
             }
             else if (IsHolding)
@@ -285,6 +292,7 @@ namespace KazGame.Magic
             pointer = Vector2.zero;
             hovered = -1;
             toggledThisHold = false;
+            lastDragSector = -2;
 
             if (look == null)
             {

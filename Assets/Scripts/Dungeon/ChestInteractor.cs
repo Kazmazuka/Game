@@ -51,10 +51,9 @@ namespace KazGame.Dungeon
                 if (sq <= best) { best = sq; _target = c; }
             }
 
-            Mouse mouse = Mouse.current;
             if (_target != null && Cursor.lockState == CursorLockMode.Locked
                 && !InteractClick.ConsumedThisFrame
-                && mouse != null && mouse.leftButton.wasPressedThisFrame)
+                && InteractClick.TapThisFrame)
             {
                 InteractClick.Consume();
                 _target.Open();
@@ -125,7 +124,7 @@ namespace KazGame.Dungeon
                 _style.fontStyle = FontStyle.Bold;
             }
 
-            const string text = "[左クリック] 開ける";
+            const string text = "[右クリック] 開ける";
             Rect r = new Rect(0f, Screen.height * 0.62f, Screen.width, 40f);
             Rect shadow = new Rect(r.x + 2f, r.y + 2f, r.width, r.height);
 

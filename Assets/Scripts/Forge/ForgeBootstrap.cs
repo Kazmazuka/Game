@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 
 namespace KazGame.Forge
 {
-    /// <summary>鍛冶台の生成、左クリックでの操作、耐久消費、デバッグキー。シーン編集不要。</summary>
+    /// <summary>鍛冶台の生成、右クリック（タップ）での操作、耐久消費、デバッグキー。シーン編集不要。</summary>
     [DefaultExecutionOrder(-800)]
     public class ForgeBootstrap : MonoBehaviour
     {
@@ -64,9 +64,8 @@ namespace KazGame.Forge
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            Mouse mouse = Mouse.current;
             if (aiming && !InteractClick.ConsumedThisFrame
-                && mouse != null && mouse.leftButton.wasPressedThisFrame)
+                && InteractClick.TapThisFrame)
             {
                 InteractClick.Consume();
                 ui.Open();
@@ -167,7 +166,7 @@ namespace KazGame.Forge
             if (ForgeUI.IsOpen) return;
             float cx = Screen.width * 0.5f;
             var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
-            if (aiming) GUI.Label(new Rect(cx - 150f, Screen.height * 0.5f + 30f, 300f, 34f), "[左クリック] 鍛冶", style);
+            if (aiming) GUI.Label(new Rect(cx - 150f, Screen.height * 0.5f + 30f, 300f, 34f), "[右クリック] 鍛冶", style);
 
             PlayerInventory inv = PlayerInventory.Instance;
             ItemData w = inv != null ? inv.EquippedWeapon : null;

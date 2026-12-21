@@ -8,9 +8,9 @@ using UnityEngine.InputSystem;
 namespace KazGame.Items
 {
     /// <summary>
-    /// 照準（カメラ前方の太いレイ、既定3m）でドロップ品を狙い、左クリックで拾う。
+    /// 照準（カメラ前方の太いレイ、既定3m）でドロップ品を狙い、右クリック（タップ）で拾う。
     /// 近くのドロップ品には常時ラベル（名前＋★）を出し、狙っているものは強調して拾うプロンプトを出す。
-    /// 左クリックはインタラクト優先：拾ったクリックでは剣を振らない（InteractClick）。
+    /// 左クリックは攻撃固定。右長押し/ドラッグはスペルホイール（InteractClickが振り分け）。
     /// </summary>
     [DefaultExecutionOrder(-900)]
     public class DropInteractor : MonoBehaviour
@@ -60,9 +60,8 @@ namespace KazGame.Items
 
             Target = FindTarget(cam);
 
-            Mouse mouse = Mouse.current;
             if (Target != null && !InteractClick.ConsumedThisFrame
-                && mouse != null && mouse.leftButton.wasPressedThisFrame)
+                && InteractClick.TapThisFrame)
             {
                 InteractClick.Consume();
                 TryPickup(Target);
@@ -77,6 +76,7 @@ namespace KazGame.Items
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
+            bool occluded = false;
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider col = hits[i].collider;
@@ -88,20 +88,24 @@ namespace KazGame.Items
                 DroppedItem drop = col.GetComponent<DroppedItem>();
                 if (drop != null)
                 {
-                    return drop;
+                    if (!occluded) return drop;
+                    // 壁際埋没救済: 2m以内なら壁越しでも拾える
+                    if (Vector3.Distance(cam.transform.position, drop.transform.position) <= 2f)
+                    {
+                        return drop;
+                    }
+                    return null;
                 }
 
-                if (col.isTrigger)
+                if (!col.isTrigger)
                 {
-                    continue; // 他のトリガーは遮蔽物にしない
+                    occluded = true; // 壁・敵など（走査は続け、近距離ドロップ救済を判定）
                 }
-
-                return null; // 壁・敵などに遮られている
             }
             return null;
         }
 
-        /// <summary>デバッグ用: 照準中のドロップ品を左クリックと同じく拾う。</summary>
+        /// <summary>デバッグ用: 照準中のドロップ品を右タップと同じく拾う。</summary>
         public bool DebugPickup()
         {
             if (Target == null) return false;
@@ -222,7 +226,7 @@ namespace KazGame.Items
             float starSize = ItemGui.StarSize(scale);
 
             string name = item.DisplayName;
-            string prompt = ItemSettings.T("[左クリック] 拾う", "[Click] Pick up");
+            string prompt = ItemSettings.T("[右クリック] 拾う", "[Right-click] Pick up");
 
             float nameW = ItemGui.Measure(name, fs).x;
             float starsW = ItemGui.StarsWidth(scale, item.Rarity);
