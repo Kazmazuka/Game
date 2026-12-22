@@ -75,6 +75,7 @@ namespace KazGame.Dungeon
             result.Owned.Add(reliefMat);
 
             int floorRects = BuildFloor(layout, root.transform, result, reliefMat);
+            BuildCeiling(layout, root.transform, result, reliefMat);
             int wallRuns = BuildWalls(layout, root.transform, result, reliefMat);
             BuildLights(layout, root.transform);
             Debug.Log("[DungeonBuilder] 凸凹メッシュ生成: 床" + floorRects + "枚 / 壁" + wallRuns +
@@ -93,7 +94,7 @@ namespace KazGame.Dungeon
             // 床セルを矩形にマージし、矩形ごとに凸凹メッシュ1枚（コライダーも同じ矩形）
             List<CellRect> rects = MergeRects(L.Floor, DungeonLayout.GridW, DungeonLayout.GridH);
 
-            Texture2D floorTex = DungeonFloorTexture.Create();
+            Texture2D floorTex = FloorTextureData.CreateTexture();
             Color32[] src = floorTex.GetPixels32();
             int sw = floorTex.width;
             int sh = floorTex.height;
@@ -137,6 +138,40 @@ namespace KazGame.Dungeon
                 bc.size = new Vector3(r.W * cs, FloorThickness, r.H * cs);
             }
             return rects.Count;
+        }
+
+        // ---------------- 天井（前の床と同じレンガ＋凸凹） ----------------
+
+        static void BuildCeiling(DungeonLayout L, Transform parent, DungeonBuildResult result, Material reliefMat)
+        {
+            GameObject go = new GameObject("Ceiling");
+            go.transform.SetParent(parent, false);
+            float cs = DungeonLayout.CellSize;
+            List<CellRect> rects = MergeRects(L.Floor, DungeonLayout.GridW, DungeonLayout.GridH);
+            Texture2D floorTex = FloorTextureData.CreateTexture();
+            Color32[] src = floorTex.GetPixels32();
+            int sw = floorTex.width, sh = floorTex.height;
+            Object.Destroy(floorTex);
+            float pixelsPerMeter = sw / FloorTextureMeters;
+            for (int i = 0; i < rects.Count; i++)
+            {
+                CellRect r = rects[i];
+                float x0 = DungeonLayout.OriginX + r.X * cs;
+                float z0 = DungeonLayout.OriginZ + r.Z * cs;
+                float w = r.W * cs, h = r.H * cs;
+                Texture2D tex = MakeFloorTexture(src, sw, sh, x0, z0, w, h, pixelsPerMeter);
+                Mesh mesh = ReliefTileMesh.Build(tex, w, h,
+                    FloorReliefDepth, FloorBaseHeight, FloorHeightLevels, FloorGrooveThreshold, false);
+                Object.Destroy(tex);
+                if (mesh == null) continue;
+                result.Owned.Add(mesh);
+                GameObject chunk = new GameObject("CeilingRelief_" + i);
+                chunk.transform.SetParent(go.transform, false);
+                // 床と逆向き: Euler(-90,0,0) で凸が下(-Y)へ、ローカルYはワールド-Z向きになるのでz0+hから張る
+                chunk.transform.SetPositionAndRotation(
+                    new Vector3(x0, WallHeight, z0 + h), Quaternion.Euler(-90f, 0f, 0f));
+                AddReliefRenderer(chunk, mesh, reliefMat);
+            }
         }
 
         static Texture2D MakeFloorTexture(Color32[] src, int sw, int sh,

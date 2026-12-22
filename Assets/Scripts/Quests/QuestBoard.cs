@@ -172,7 +172,11 @@ namespace KazGame.Quests
             int u = Mathf.Max(1, Mathf.RoundToInt(Screen.height / 360f));
             var style = new GUIStyle(GUI.skin.label) { fontSize = 8 * u };
             string text = "依頼: " + Active.Title + "  " + Active.Progress + "/" + Active.Target + (Active.Done ? "  達成！依頼板で報告" : "");
-            Rect r = new Rect(8f * u, Screen.height * 0.3f, 260f * u, 12f * u);
+            // 依頼表示はミニマップ＋場所表示の下、右寄せ
+            Rect map = KazGame.UI.DungeonMinimap.SmallMapRect;
+            float k = Mathf.Max(0.75f, Screen.height / 1080f);
+            Rect r = new Rect(map.x - 260f * u, map.yMax + 40f * k, map.width + 260f * u, 12f * u);
+            style.alignment = TextAnchor.UpperRight;
             style.normal.textColor = Color.black;
             GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, style);
             style.normal.textColor = Active.Done ? new Color(0.5f, 1f, 0.5f) : Color.white;

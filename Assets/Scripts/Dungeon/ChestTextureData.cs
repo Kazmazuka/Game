@@ -9,6 +9,7 @@ namespace KazGame.Dungeon
 
         static Material s_wood;
         static Material s_lock;
+        static Material s_inner;
 
         public static Material GetWoodMaterial()
         {
@@ -22,6 +23,19 @@ namespace KazGame.Dungeon
             if (s_lock == null)
                 s_lock = DungeonMaterials.CreateTextured(CreateLockTexture(), "ChestLock", 0.35f);
             return s_lock;
+        }
+
+        /// <summary>空洞の内側用（暗い木）。</summary>
+        public static Material GetInnerMaterial()
+        {
+            if (s_inner == null)
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+                var c = new Color32(42, 28, 16, 255);
+                tex.SetPixels32(new[] { c, c, c, c }); tex.Apply();
+                s_inner = DungeonMaterials.CreateTextured(tex, "ChestInner", 0f);
+            }
+            return s_inner;
         }
 
         static int Hash(int x, int y, int s)

@@ -80,7 +80,7 @@ namespace KazGame.Dungeon
                 for (int z = 0; z < DungeonLayout.GridH; z++)
                 {
                     if (!L.Floor[x, z]) continue;
-                    Box(At(x + 0.5f, H + 0.1f, z + 0.5f), new Vector3(CS, 0.2f, CS), ceil);
+                    // 天井は DungeonBuilder が床と同じレンガ＋凸凹で張る
                     for (int d = 0; d < 4; d++)
                     {
                         int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;

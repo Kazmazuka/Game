@@ -207,6 +207,17 @@ namespace KazGame.UI
 
         // ---------------- 描画 ----------------
 
+        /// <summary>小さいミニマップの画面上の矩形（場所・依頼表示をその下に置くため共有）。</summary>
+        public static Rect SmallMapRect
+        {
+            get
+            {
+                int cell = Mathf.Max(2, Mathf.FloorToInt(Screen.height * 0.24f / H));
+                float size = cell * W;
+                return new Rect(Screen.width - size - 10f, 48f, size, size);
+            }
+        }
+
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || layout == null || !Visible) return;
@@ -220,7 +231,7 @@ namespace KazGame.UI
             float size = cell * W;
             Rect r = big
                 ? new Rect(Mathf.Round((Screen.width - size) * 0.5f), Mathf.Round((Screen.height - size) * 0.5f), size, size)
-                : new Rect(Screen.width - size - 10f, 48f, size, size); // 上の48pxは seed 表示の分
+                : SmallMapRect; // 上の48pxは seed 表示の分
 
             Fill(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), new Color(0.02f, 0.02f, 0.04f, big ? 0.8f : 0.55f));
             GUI.DrawTexture(r, map);

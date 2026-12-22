@@ -59,8 +59,16 @@ namespace KazGame.Dungeon
             Material wood = ChestTextureData.GetWoodMaterial();
             Material gold = ChestTextureData.GetLockMaterial();
 
-            // 箱本体 1.2 x 0.5 x 0.8（前面が +Z）
-            MakePart("Body", transform, cube, wood, new Vector3(0f, 0.25f, 0f), new Vector3(1.2f, 0.5f, 0.8f));
+            // 箱本体 1.2 x 0.5 x 0.8（前面が +Z）。中身は空洞: 底板＋四方の壁板で作り、内側は暗い内張り
+            Material inner = ChestTextureData.GetInnerMaterial();
+            const float t = 0.08f; // 板厚
+            MakePart("Bottom", transform, cube, wood, new Vector3(0f, t * 0.5f, 0f), new Vector3(1.2f, t, 0.8f));
+            MakePart("WallFront", transform, cube, wood, new Vector3(0f, 0.25f, 0.4f - t * 0.5f), new Vector3(1.2f, 0.5f, t));
+            MakePart("WallBack", transform, cube, wood, new Vector3(0f, 0.25f, -0.4f + t * 0.5f), new Vector3(1.2f, 0.5f, t));
+            MakePart("WallLeft", transform, cube, wood, new Vector3(-0.6f + t * 0.5f, 0.25f, 0f), new Vector3(t, 0.5f, 0.8f - t * 2f));
+            MakePart("WallRight", transform, cube, wood, new Vector3(0.6f - t * 0.5f, 0.25f, 0f), new Vector3(t, 0.5f, 0.8f - t * 2f));
+            // 空洞の底（暗くして深さを見せる）
+            MakePart("InnerBottom", transform, cube, inner, new Vector3(0f, t + 0.01f, 0f), new Vector3(1.2f - t * 2f, 0.02f, 0.8f - t * 2f));
 
             // 蓋は背面上辺をヒンジにして回転
             GameObject pivotGo = new GameObject("LidPivot");
@@ -68,7 +76,12 @@ namespace KazGame.Dungeon
             _lidPivot.SetParent(transform, false);
             _lidPivot.localPosition = new Vector3(0f, 0.5f, -0.4f);
 
-            MakePart("Lid", _lidPivot, cube, wood, new Vector3(0f, 0.125f, 0.4f), new Vector3(1.2f, 0.25f, 0.8f));
+            // 蓋も中空（天板＋縁）にして、開いた時に裏側が空洞に見えるようにする
+            MakePart("LidTop", _lidPivot, cube, wood, new Vector3(0f, 0.25f - t * 0.5f, 0.4f), new Vector3(1.2f, t, 0.8f));
+            MakePart("LidFront", _lidPivot, cube, wood, new Vector3(0f, 0.125f, 0.8f - t * 0.5f), new Vector3(1.2f, 0.25f, t));
+            MakePart("LidBack", _lidPivot, cube, wood, new Vector3(0f, 0.125f, t * 0.5f), new Vector3(1.2f, 0.25f, t));
+            MakePart("LidLeft", _lidPivot, cube, wood, new Vector3(-0.6f + t * 0.5f, 0.125f, 0.4f), new Vector3(t, 0.25f, 0.8f - t * 2f));
+            MakePart("LidRight", _lidPivot, cube, wood, new Vector3(0.6f - t * 0.5f, 0.125f, 0.4f), new Vector3(t, 0.25f, 0.8f - t * 2f));
             MakePart("Lock", _lidPivot, cube, gold, new Vector3(0f, 0.02f, 0.83f), new Vector3(0.2f, 0.26f, 0.06f));
 
             // すり抜け防止の当たり判定は親に1つだけ
