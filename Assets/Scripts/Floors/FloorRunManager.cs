@@ -14,6 +14,12 @@ namespace KazGame.Floors
 
         public static int CurrentFloor { get; private set; } = 1;
         public static int ClearCount { get; private set; }
+
+        /// <summary>セーブ復元用。</summary>
+        public static void RestoreClearCount(int count) { ClearCount = Mathf.Max(0, count); }
+        /// <summary>ダンジョン2（水没遺跡）のクリア回数。ダンジョン3の解放条件。</summary>
+        public static int DrownedClearCount { get; private set; }
+        public static void RestoreDrownedClearCount(int count) { DrownedClearCount = Mathf.Max(0, count); }
         public static bool IsFinalFloor => CurrentFloor >= KazGame.GameLoop.DungeonCatalog.Selected.FloorCount;
         /// <summary>GameLoopの起動差し戻し・死亡帰還では「探索を中断した」を出さない。</summary>
         public static bool SuppressNextInterruptToast;
@@ -38,6 +44,7 @@ namespace KazGame.Floors
             _instance = null;
             CurrentFloor = 1;
             ClearCount = 0;
+            DrownedClearCount = 0;
             SuppressNextInterruptToast = false;
             FloorChanged = null;
             RunCleared = null;
@@ -203,6 +210,7 @@ namespace KazGame.Floors
 
             _interrupted = true; // F8で古いマップに戻った場合は作り直す
             ClearCount++;
+            if (KazGame.GameLoop.DungeonCatalog.SelectedId == 2) DrownedClearCount++;
             SetFloor(1);
             _hud.Toast("脱出成功！ 素材を持ち帰った");
             RunCleared?.Invoke(ClearCount);

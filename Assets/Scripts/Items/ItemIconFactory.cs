@@ -32,7 +32,7 @@ namespace KazGame.Items
             materialResolved = false;
         }
 
-        private static string Key(ItemData item)
+        private static string BaseKey(ItemData item)
         {
             return item.IconKind + "_" + item.Rarity;
         }
@@ -117,7 +117,27 @@ namespace KazGame.Items
                 255);
         }
 
+        private static string Key(ItemData item)
+        {
+            return BaseKey(item) + (item.MaterialOnly ? "#relic" : "");
+        }
+
         private static Texture2D Draw(ItemData item)
+        {
+            Texture2D tex = DrawBase(item);
+            if (!item.MaterialOnly) return tex;
+            Color32[] px = tex.GetPixels32(); // 素材専用は錆色にする
+            for (int i = 0; i < px.Length; i++)
+            {
+                int g = (px[i].r + px[i].g + px[i].b) / 3;
+                px[i] = new Color32((byte)(g * 3 / 4 + 40), (byte)(g / 2 + 15), (byte)(g / 3), px[i].a);
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D DrawBase(ItemData item)
         {
             PixelCanvas c = new PixelCanvas();
             Color32 blade = BladeColor(item.Rarity);
@@ -163,6 +183,19 @@ namespace KazGame.Items
                     c.Set(11, 14, bladeDark);
                     c.Set(9, 13, bladeDark);
                     c.Set(13, 9, bladeDark);
+                    break;
+
+                case "spear":
+                    c.Line(1, 1, 10, 10, Wood);      // 長い柄
+                    c.Set(1, 1, Gold);               // 石突き
+                    c.Line(9, 11, 11, 9, Gold);      // 口金
+                    c.Set(8, 9, rarity);             // 飾り房
+                    c.Set(8, 8, rarity);
+                    c.Line(11, 11, 14, 14, blade);   // 穂先（木の葉形）
+                    c.Line(11, 12, 13, 14, blade);
+                    c.Line(12, 11, 14, 13, bladeDark);
+                    c.Set(11, 13, blade);
+                    c.Set(13, 11, bladeDark);
                     break;
 
                 case "staff":

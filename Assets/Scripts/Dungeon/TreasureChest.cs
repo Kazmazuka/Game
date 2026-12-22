@@ -37,6 +37,7 @@ namespace KazGame.Dungeon
             TreasureChest chest = go.AddComponent<TreasureChest>();
             chest._contentSeed = contentSeed;
             chest.BuildVisual();
+            KazGame.Enemies.MimicDisguise.Roll(chest, contentSeed);
             return chest;
         }
 
@@ -69,6 +70,16 @@ namespace KazGame.Dungeon
 
             MakePart("Lid", _lidPivot, cube, wood, new Vector3(0f, 0.125f, 0.4f), new Vector3(1.2f, 0.25f, 0.8f));
             MakePart("Lock", _lidPivot, cube, gold, new Vector3(0f, 0.02f, 0.83f), new Vector3(0.2f, 0.26f, 0.06f));
+
+            // 中身: 金貨の山と宝石（閉じている間は蓋の中に隠れる）
+            for (int ix = -4; ix <= 4; ix++)
+                for (int iz = -2; iz <= 2; iz++)
+                {
+                    float h = 0.19f - 0.022f * Mathf.Abs(ix) - 0.025f * Mathf.Abs(iz) + ((ix * 7 + iz * 3) & 3) * 0.012f;
+                    h = Mathf.Max(0.04f, h);
+                    MakePart("Fill", transform, cube, ((ix + 2 * iz) % 7 == 3) ? wood : gold,
+                        new Vector3(ix * 0.12f, 0.5f + h * 0.5f, iz * 0.13f), new Vector3(0.11f, h, 0.12f));
+                }
 
             // すり抜け防止の当たり判定は親に1つだけ
             BoxCollider bc = gameObject.AddComponent<BoxCollider>();
@@ -104,6 +115,8 @@ namespace KazGame.Dungeon
         public void Open()
         {
             if (IsOpened) return;
+            var mimic = GetComponent<KazGame.Enemies.MimicDisguise>();
+            if (mimic != null && mimic.TryReveal()) return;
             IsOpened = true;
             StartCoroutine(OpenRoutine());
         }
@@ -137,38 +150,14 @@ namespace KazGame.Dungeon
         void SpawnContents()
         {
             System.Random rng = new System.Random(_contentSeed);
-            int count = rng.Next(2, 5); // 2..4個
-            Vector3 front = transform.forward;
-            front.y = 0f;
-            if (front.sqrMagnitude < 0.0001f) front = Vector3.forward;
-            front.Normalize();
-
-            for (int i = 0; i < count; i++)
+            // 素材は出ない。コインは確定、武器30%、ポーション35%
+            CoinDrop.Spawn(transform.position + transform.forward * 1.2f, rng.Next(15, 31));
+            if (rng.NextDouble() < 0.35 * DungeonTheme.RewardFactor * FrozenTheme.Reward) LootPouch.Potions[rng.Next(10) < 6 ? 0 : rng.Next(4) < 3 ? 1 : 2]++;
+            if (rng.NextDouble() < 0.30 * DungeonTheme.RewardFactor * FrozenTheme.Reward)
             {
-                // 素材が基本。1個目は必ず素材、2個目以降は35%で武器。
-                bool weapon = i > 0 && rng.NextDouble() < 0.35;
-
-                float angle = (count == 1) ? 0f : Mathf.Lerp(-65f, 65f, i / (float)(count - 1));
-                Vector3 dir = Quaternion.AngleAxis(angle, Vector3.up) * front;
-                Vector3 pos = transform.position + dir * DropRadius + Vector3.up * 0.7f;
-
-                try
-                {
-                    if (weapon)
-                    {
-                        var w = ItemDatabase.RollWeapon();
-                        if ((object)w != null) DropSystem.SpawnItem(w, pos);
-                    }
-                    else
-                    {
-                        var m = ItemDatabase.RollMaterial();
-                        if ((object)m != null) DropSystem.SpawnItem(m, pos);
-                    }
-                }
-                catch (System.Exception ex)
-                {
-                    Debug.LogWarning("[Dungeon] 宝箱のドロップ生成に失敗: " + ex.Message);
-                }
+                Vector3 front = transform.forward; front.y = 0f;
+                var w = ItemDatabase.RollWeapon();
+                if (w != null) DropSystem.SpawnItem(w, transform.position + front.normalized * DropRadius + Vector3.up * 0.7f);
             }
         }
     }

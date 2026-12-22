@@ -4,7 +4,7 @@ using KazGame.Player;
 
 namespace KazGame.Enemies
 {
-    public sealed class EnemyGoblin : EnemyBase
+    public class EnemyGoblin : EnemyBase
     {
         public const float Hp = 68f;
         public const float Speed = 2.6f;

@@ -46,6 +46,7 @@ namespace KazGame.Items
         public static readonly WeaponClass Axe = new WeaponClass("斧", "Axe", 0.65f, 3.5f, 70f, 1.50f, 1.00f);
         public static readonly WeaponClass Mace = new WeaponClass("メイス", "Mace", 0.80f, 2.9f, 60f, 1.25f, 1.00f);
         public static readonly WeaponClass Staff = new WeaponClass("杖", "Staff", 0.90f, 3.6f, 45f, 0.70f, 0.75f);
+        public static readonly WeaponClass Spear = new WeaponClass("槍", "Spear", 0.85f, 4.2f, 24f, 1.00f, 1.00f);
 
         /// <summary>ItemData.IconKind から引く。未装備(null)や未知の種類は剣扱い。</summary>
         public static WeaponClass Get(string iconKind)
@@ -56,6 +57,7 @@ namespace KazGame.Items
                 case "axe": return Axe;
                 case "mace": return Mace;
                 case "staff": return Staff;
+                case "spear": return Spear;
                 default: return Sword;
             }
         }

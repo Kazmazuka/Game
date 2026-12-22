@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 namespace KazGame.Forge
 {
     /// <summary>鍛冶画面（OnGUI、960x600基準で拡縮）。</summary>
-    public class ForgeUI : MonoBehaviour
+    public partial class ForgeUI : MonoBehaviour
     {
         public static bool IsOpen { get; private set; }
 
@@ -27,11 +27,22 @@ namespace KazGame.Forge
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic() { IsOpen = false; }
 
+        private bool shopMode;
+
+        public void OpenShop()
+        {
+            if (IsOpen) return;
+            Open();
+            shopMode = IsOpen;
+        }
+
         public void Open()
         {
             if (IsOpen || PlayerInventory.Instance == null) return;
             Restore();
             IsOpen = true;
+            shopMode = false;
+            codexMode = false;
             openedFrame = Time.frameCount;
             message = "";
 
@@ -121,11 +132,24 @@ namespace KazGame.Forge
                 Quaternion.identity, new Vector3(s, s, 1f));
 
             Fill(new Rect(0f, 0f, 960f, 600f), new Color(0.08f, 0.07f, 0.09f, 0.95f));
+            if (codexMode) { DrawCodex(); GUI.matrix = oldMatrix; return; }
+            if (storageMode || boardMode || shopMode)
+            {
+                if (storageMode) DrawStorage(inv); else if (boardMode) DrawBoard(inv); else DrawShop(inv);
+                GUI.matrix = oldMatrix;
+                return;
+            }
             GUI.Label(new Rect(20f, 12f, 300f, 28f), "鍛冶");
             if (GUI.Button(new Rect(840f, 10f, 100f, 30f), "閉じる")) Close();
 
+            if (GUI.Button(new Rect(660f, 10f, 160f, 30f), fusionMode ? "修理・付与へ" : "星上げ合成へ")) { fusionMode = !fusionMode; craftMode = false; }
+            if (GUI.Button(new Rect(480f, 10f, 170f, 30f), craftMode ? "クラフトを閉じる" : "専用武器クラフトへ")) { craftMode = !craftMode; fusionMode = false; }
+
             DrawList(inv);
-            if (selected != null) DrawActions(inv, selected);
+            if (craftMode) DrawCraft(inv);
+            else if (selected != null && fusionMode) DrawFusion(inv, selected);
+            else if (selected != null && selected.MaterialOnly) GUI.Label(new Rect(490f, 50f, 450f, 24f), "素材専用武器です。合成画面で素材に使います。");
+            else if (selected != null) DrawActions(inv, selected);
             else GUI.Label(new Rect(500f, 70f, 420f, 30f), "武器がありません。");
 
             string owned = "所持素材：";
@@ -158,7 +182,7 @@ namespace KazGame.Forge
                     "攻撃力 " + w.Attack + "　消費MP x" + w.TotalMpCostMult.ToString("0.00") + "　耐久 " + w.Durability + "/" + w.MaxDurability + (w.Durability <= 0 ? "（使用不可）" : ""));
                 string slots = "魔法 ";
                 for (int k = 0; k < ForgeService.MaxSlots(w); k++)
-                    slots += "[" + (k < w.AttachedSpells.Count ? ForgeService.SpellName(w.AttachedSpells[k]) : "－") + "]";
+                    slots += "[" + (k < w.AttachedSpells.Count ? ForgeService.SpellName(w.AttachedSpells[k]) + KazGame.Magic.SpellUses.Label(w, w.AttachedSpells[k]) : "－") + "]";
                 GUI.Label(new Rect(62f, row.y + 38f, 360f, 20f), slots);
             }
             GUI.EndScrollView();
@@ -194,6 +218,76 @@ namespace KazGame.Forge
             }
             if (GUI.Button(new Rect(490f, 450f, 450f, 40f), "全部剥がす（素材は戻らない）"))
                 message = ForgeService.Strip(w);
+            DrawExtraEnchant(inv, w);
+        }
+
+        private bool fusionMode;
+        private int materialIndex;
+
+        private void DrawFusion(PlayerInventory inv, ItemData w)
+        {
+            if (w.MaterialOnly) { GUI.Label(new Rect(490f, 50f, 450f, 24f), "左でベース（通常の武器）を選んでください。"); return; }
+            var list = new System.Collections.Generic.List<ItemData>();
+            foreach (ItemData i in inv.Items)
+                if (i.IsWeapon && i != w && !inv.IsEquipped(i) && (i.Rarity == w.Rarity || i.MaterialOnly)) list.Add(i);
+            if (list.Count == 0) { GUI.Label(new Rect(490f, 50f, 450f, 48f), "素材がありません（同じ★の未装備武器、または素材専用武器）。"); return; }
+            materialIndex %= list.Count;
+            ItemData m = list[materialIndex];
+            if (GUI.Button(new Rect(490f, 50f, 450f, 34f), "素材を切替（" + (materialIndex + 1) + "/" + list.Count + "）")) materialIndex++;
+            GUI.Label(new Rect(490f, 96f, 450f, 24f), "ベース: " + Describe(w));
+            GUI.Label(new Rect(490f, 120f, 450f, 24f), "素材(消える): " + Describe(m));
+            GUI.Label(new Rect(490f, 144f, 450f, 48f), "魔法: " + Spells(w) + " ＋ " + Spells(m));
+
+            if (m.Rarity == w.Rarity && w.Rarity < 5)
+            {
+                int attack = Mathf.RoundToInt(Mathf.Max(w.Attack, m.Attack) * 1.25f);
+                int max = Mathf.Max(w.MaxDurability, m.MaxDurability) + 10;
+                int now = Mathf.Min(max, w.Durability + m.Durability);
+                GUI.Label(new Rect(490f, 200f, 450f, 48f),
+                    "合成後: ★" + (w.Rarity + 1) + "　攻撃力 " + w.Attack + "→" + attack + "\n耐久 " + now + "/" + max + "　魔法枠 " + (w.Rarity + 1));
+                if (GUI.Button(new Rect(490f, 256f, 450f, 40f), "星上げ合成する"))
+                {
+                    w.Rarity++;
+                    w.Attack = attack; w.MaxDurability = max; w.Durability = now;
+                    MoveSpells(w, m);
+                    inv.Remove(m);
+                    message = "★" + w.Rarity + " になりました。";
+                }
+            }
+            else GUI.Label(new Rect(490f, 200f, 450f, 24f), w.Rarity >= 5 ? "★5が上限です。" : "星上げには同じ★が必要です。");
+
+            if (m.MaterialOnly && w.AttachedSpells.Count < ForgeService.MaxSlots(w)
+                && GUI.Button(new Rect(490f, 310f, 450f, 40f), "素材の魔法だけ付与する（素材は消える）"))
+            {
+                MoveSpells(w, m);
+                inv.Remove(m);
+                message = "魔法を付与しました。";
+            }
+        }
+
+        /// <summary>ベースの魔法を優先し、空き枠の分だけ素材の魔法を残り回数ごと移す。</summary>
+        private static void MoveSpells(ItemData to, ItemData from)
+        {
+            var moved = new System.Collections.Generic.HashSet<string>();
+            foreach (string kind in from.AttachedSpells)
+            {
+                if (to.AttachedSpells.Count >= ForgeService.MaxSlots(to)) break;
+                // 同じ種類の残り回数はまとめて1回だけ足す
+                KazGame.Magic.SpellUses.Add(to, kind, moved.Add(kind) ? KazGame.Magic.SpellUses.Left(from, kind) : 0);
+                to.AttachedSpells.Add(kind);
+            }
+        }
+
+        private static string Describe(ItemData i)
+        {
+            return i.DisplayName + " ★" + i.Rarity + " 攻" + i.Attack;
+        }
+
+        private static string Spells(ItemData i)
+        {
+            string s = "";
+            foreach (string k in i.AttachedSpells) s += "[" + ForgeService.SpellName(k) + KazGame.Magic.SpellUses.Label(i, k) + "]";
+            return s.Length > 0 ? s : "なし";
         }
 
         private static void Fill(Rect rect, Color color)

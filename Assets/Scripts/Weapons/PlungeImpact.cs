@@ -16,6 +16,7 @@ namespace KazGame.Weapons
 
         public static void Hit(PlayerController player, float damage, float radius)
         {
+            damage *= KazGame.Items.Weight.PlungePower;
             Transform root = player.transform;
             Vector3 feet = root.position;
             Vector3 eye = feet + Vector3.up * 1f;
@@ -35,7 +36,7 @@ namespace KazGame.Weapons
                 Vector3 direction = center - feet;
                 direction.y = 0f;
                 target.TakeDamage(new DamageInfo(damage, DamageType.Physical, center,
-                    direction.normalized, player.gameObject));
+                    direction.normalized, player.gameObject)); KazGame.Items.LootPouch.Wear();
             }
 
             // 衝撃波: 足元から輪状に破片を飛ばす

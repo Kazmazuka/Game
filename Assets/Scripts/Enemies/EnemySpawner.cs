@@ -89,6 +89,7 @@ namespace KazGame.Enemies
                 if (rng.NextDouble() < SecondEnemyChance) SpawnOne(rng.Next(3), center, rng);
                 used++;
             }
+            EnemyVariants.Apply(root.transform, DungeonBootstrap.CurrentSeed); // Round 23: 一部を新種に差し替え
         }
 
         void SpawnOne(int kind, Vector3 center, System.Random rng)

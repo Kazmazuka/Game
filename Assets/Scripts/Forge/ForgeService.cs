@@ -21,8 +21,10 @@ namespace KazGame.Forge
             switch (w != null ? w.Id : null)
             {
                 case "battle_axe":
+                case "royal_axe":
                     materialId = "old_gear"; materialName = "古びた歯車"; count = 2; return;
                 case "wood_staff":
+                case "earth_staff":
                     materialId = "slime_jelly"; materialName = "スライムゼリー"; count = 2; return;
                 case "dagger":
                 case "mace":
@@ -74,6 +76,7 @@ namespace KazGame.Forge
             if (w.AttachedSpells.Count >= MaxSlots(w)) return "魔法スロットが満杯です。";
             if (!inv.ConsumeMaterial(SpecialIds[special], 1)) return SpecialNames[special] + "が足りません。";
             string kind = SpecialSpells[special].ToString();
+            KazGame.Magic.SpellUses.Add(w, kind, KazGame.Magic.SpellUses.Max(kind));
             w.AttachedSpells.Add(kind);
             return SpellName(kind) + " を付与しました。";
         }
@@ -82,6 +85,7 @@ namespace KazGame.Forge
         {
             if (w.AttachedSpells.Count == 0) return "外す魔法がありません。";
             w.AttachedSpells.Clear();
+            w.Uses.Clear();
             return "付与魔法を全て剥がしました（素材は戻りません）。";
         }
     }

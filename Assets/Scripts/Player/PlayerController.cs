@@ -269,7 +269,7 @@ namespace KazGame.Player
 
             // --- 水平移動 ---
             Vector3 wishDirection = transform.right * moveInput.x + transform.forward * moveInput.y;
-            float targetSpeed = walkSpeed;
+            float targetSpeed = walkSpeed * KazGame.Items.Weight.Speed;
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, wishDirection * targetSpeed, acceleration * dt);
 
@@ -279,7 +279,7 @@ namespace KazGame.Player
                 stepTime += dt;
                 float to = Mathf.Clamp01(stepTime / stepDuration);
                 // 出だしが速く、終わりに減速する（合計がちょうど stepDistance）
-                float moved = stepDistance * ((to - 0.2f * to * to * to) - (from - 0.2f * from * from * from)) / 0.8f;
+                float moved = stepDistance * KazGame.Items.Weight.Step * ((to - 0.2f * to * to * to) - (from - 0.2f * from * from * from)) / 0.8f;
                 horizontalVelocity = stepDirection * (moved / dt);
             }
 

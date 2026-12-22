@@ -307,7 +307,9 @@ namespace KazGame.Weapons
                 Texture2D icon = ItemIconFactory.GetTexture(equipped);
                 // アイコン解像度に合わせてピクセルサイズを調整し、同じ実寸にする
                 float iconPixelSize = pixelSize * 32f / Mathf.Max(1, icon != null ? icon.width : 16);
-                newMesh = PixelExtrudeMesh.Build(icon, iconPixelSize, thickness, pivot, AlphaThreshold, sideBrightness);
+                bool spearShape = equipped.IconKind == SpearSpec.IconKind;
+                newMesh = PixelExtrudeMesh.Build(icon, spearShape ? iconPixelSize * SpearSpec.ViewScale : iconPixelSize, thickness,
+                    spearShape ? SpearSpec.ViewPivot : pivot, AlphaThreshold, sideBrightness);
             }
             if (newMesh == null)
             {
@@ -442,6 +444,12 @@ namespace KazGame.Weapons
             if (sword && index == 0 && airborne) multiplier *= jumpSlashMultiplier;
             float reachBonus = kind == AttackKind.Thrust ? thrustReachBonus : kind == AttackKind.Heavy ? heavyReachBonus : 0f;
             float halfAngle = kind == AttackKind.Thrust ? thrustHalfAngle : 0f;
+            // 槍は通常攻撃も突きの動き。威力・リーチ・角度は上で決めた通常攻撃の値のまま
+            if (kind == AttackKind.Normal && KazGame.Magic.WeaponSpellResolver.CurrentClass == WeaponClasses.Spear)
+            {
+                kind = AttackKind.Thrust;
+                data = ThrustStage();
+            }
 
             // 敵の当たり判定と魔法は SwingStarted で処理される（各段で1回）
             if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing(multiplier, reachBonus, halfAngle))
@@ -488,9 +496,9 @@ namespace KazGame.Weapons
 
             Vector3 restGrip = restPosition + rest * gripLocal;
             Vector3 windupGrip = restGrip + new Vector3(0.01f, 0.03f, -0.07f);
-            Vector3 strikeGrip = new Vector3(0.14f, -0.16f, 0.62f);
+            Vector3 strikeGrip = new Vector3(0.14f, -0.16f, 0.74f);
             Vector3 aimedGrip = aim * rest * gripLocal;
-            return new ComboStage(0.06f, 0.08f, 0.24f,
+            return new ComboStage(0.08f, 0.22f, 0.24f,
                 euler, windupGrip - restPosition - aimedGrip,
                 euler, strikeGrip - restPosition - aimedGrip, thrustDamageMultiplier);
         }

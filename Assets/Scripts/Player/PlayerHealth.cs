@@ -351,7 +351,7 @@ namespace KazGame.Player
 
             float x = 10f * u;
             float yBottom = Screen.height - UiBottomMargin * u;
-            float y = yBottom - barH;
+            float y = yBottom - barH - 12f * u;
 
             float frac = Mathf.Clamp01(currentHp / maxHp);
             float trailFrac = Mathf.Clamp01(trailHp / maxHp);
@@ -396,8 +396,7 @@ namespace KazGame.Player
             }
 
             string txt = "HP " + Mathf.CeilToInt(currentHp) + " / " + Mathf.CeilToInt(maxHp);
-            DrawLabel(new Rect(x - pad, y - pad - 9f * u, barW + 40f * u, 9f * u), txt,
-                      Mathf.RoundToInt(7f * u), TextAnchor.LowerLeft, new Color(1f, 0.96f, 0.9f, 1f), u * 0.5f);
+            KazGame.Magic.PixelGui.Text(txt, x - pad, y - pad - 7f * u, Mathf.RoundToInt(u), new Color(1f, 0.96f, 0.9f, 1f), true);
         }
 
         void DrawDeathOverlay(float u)

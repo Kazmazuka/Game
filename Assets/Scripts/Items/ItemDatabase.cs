@@ -37,7 +37,8 @@ namespace KazGame.Items
             new WeaponTemplate("dagger", "ダガー", "Dagger", "dagger", 8),
             new WeaponTemplate("battle_axe", "バトルアックス", "Battle Axe", "axe", 18),
             new WeaponTemplate("mace", "メイス", "Mace", "mace", 15),
-            new WeaponTemplate("wood_staff", "ウッドスタッフ", "Wood Staff", "staff", 10)
+            new WeaponTemplate("wood_staff", "ウッドスタッフ", "Wood Staff", "staff", 10),
+            new WeaponTemplate("spear", "槍", "Spear", "spear", 14)
         };
 
         private static readonly MaterialTemplate[] Materials =
@@ -68,6 +69,8 @@ namespace KazGame.Items
             get
             {
                 if (!DungeonBootstrap.IsDungeonActive) return 1;
+            if (KazGame.Dungeon.FrozenTheme.IsFrozen) return 3;
+                if (DungeonTheme.IsDrowned || DungeonTheme.IsLava) return 3; // 水没・溶岩は全階B3相当
                 return Mathf.Clamp(FloorRunManager.CurrentFloor, 1, 3);
             }
         }
@@ -80,7 +83,20 @@ namespace KazGame.Items
 
         public static ItemData RollDrop()
         {
-            return Random.value < ItemSettings.WeaponDropChance ? RollWeapon() : RollMaterial();
+            if (Random.value >= ItemSettings.WeaponDropChance) return RollMaterial();
+            return Random.value < 0.4f ? RollRelic() : RollWeapon();
+        }
+
+        /// <summary>素材専用武器。必ず付与魔法を1つ持つ。</summary>
+        public static ItemData RollRelic()
+        {
+            ItemData item = RollWeapon();
+            item.MaterialOnly = true;
+            item.NameJa = "【素材用】" + item.NameJa;
+            item.NameEn = "[Relic] " + item.NameEn;
+            item.AttachedSpells.Clear();
+            item.AttachedSpells.Add(KazGame.Magic.SpellLibrary.All[Random.Range(0, KazGame.Magic.SpellLibrary.All.Length)].Kind.ToString());
+            return item;
         }
 
         public static ItemData RollWeapon()
@@ -98,6 +114,29 @@ namespace KazGame.Items
             item.MaxDurability = Mathf.RoundToInt((40 + 10 * rarity) * Random.Range(0.9f, 1.1f));
             // 接頭辞・接尾辞（名前・攻撃力・耐久・消費MPを確定する）
             WeaponAffixes.Roll(item, t.Ja, t.En);
+            return item;
+        }
+
+        /// <summary>指定IDの素材を1個作る（店用）。</summary>
+        public static ItemData CreateMaterial(string id)
+        {
+            foreach (MaterialTemplate m in Materials)
+                if (m.Id == id) return FromTemplate(m);
+            return null;
+        }
+
+        private static ItemData FromTemplate(MaterialTemplate pick)
+        {
+            ItemData item = new ItemData();
+            item.Id = pick.Id;
+            item.Kind = ItemKind.Material;
+            item.Rarity = pick.Rarity;
+            item.IconKind = pick.Icon;
+            item.NameJa = pick.Ja;
+            item.NameEn = pick.En;
+            item.MaterialTypeJa = pick.TypeJa;
+            item.MaterialTypeEn = pick.TypeEn;
+            item.Count = 1;
             return item;
         }
 
@@ -123,17 +162,7 @@ namespace KazGame.Items
                 }
             }
 
-            ItemData item = new ItemData();
-            item.Id = pick.Id;
-            item.Kind = ItemKind.Material;
-            item.Rarity = pick.Rarity;
-            item.IconKind = pick.Icon;
-            item.NameJa = pick.Ja;
-            item.NameEn = pick.En;
-            item.MaterialTypeJa = pick.TypeJa;
-            item.MaterialTypeEn = pick.TypeEn;
-            item.Count = 1;
-            return item;
+            return FromTemplate(pick);
         }
 
         private static int RollRarity()

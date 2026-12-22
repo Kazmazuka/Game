@@ -180,6 +180,7 @@ namespace KazGame.Magic
         private readonly HashSet<int> draggedSectors = new HashSet<int>();
         // 今ホバー中のセクターをドラッグで切り替えた直後（最初のクリックで元に戻さないため）
         private bool dragToggledHover;
+        private bool dragging;
 
         private MonoBehaviour look;
         private bool lookDisabledByUs;
@@ -265,29 +266,19 @@ namespace KazGame.Magic
                     IsOpen = true;
                 }
 
-                // ポインタが通過したセクターを切り替える（速く動かしても飛ばさないよう途中も調べる）
+                // 左クリックを押した瞬間に切替、押したままのドラッグで連続切替（1回のドラッグ中は各セクター1回）
+                if (mouse == null || !mouse.leftButton.isPressed) dragging = false;
+                bool pressed = IsOpen && mouse != null && mouse.leftButton.wasPressedThisFrame;
+                if (pressed) { dragging = true; draggedSectors.Clear(); }
                 Vector2 target = pointer;
                 const int substeps = 8;
                 for (int s = 1; s <= substeps; s++)
                 {
-                    pointer = Vector2.Lerp(previousPointer, target, (float)s / substeps);
-                    int before = hovered;
+                    pointer = Vector2.Lerp(pressed ? target : previousPointer, target, (float)s / substeps);
                     UpdateHovered();
-                    if (hovered != before) dragToggledHover = false;
-                    if (IsOpen && hovered >= 0 && draggedSectors.Add(hovered))
-                    {
-                        ToggleSector(hovered);
-                        dragToggledHover = true;
-                    }
+                    if (dragging && hovered >= 0 && draggedSectors.Add(hovered)) ToggleSector(hovered);
                 }
                 pointer = target;
-
-                // 左クリックでもトグル。ドラッグで切り替わった直後の1回目は確定扱い（戻さない）
-                if (IsOpen && hovered >= 0 && mouse != null && mouse.leftButton.wasPressedThisFrame)
-                {
-                    if (dragToggledHover) dragToggledHover = false;
-                    else ToggleSector(hovered);
-                }
             }
             else if (IsHolding)
             {
@@ -305,6 +296,7 @@ namespace KazGame.Magic
             pointer = Vector2.zero;
             hovered = -1;
             draggedSectors.Clear();
+            dragging = false;
             dragToggledHover = false;
 
             if (look == null)
@@ -572,6 +564,9 @@ namespace KazGame.Magic
             bool affordable = mana == null || mana.Has(totalCost);
             string costText = "MP " + Mathf.RoundToInt(shownSpell.ManaCost)
                 + " / ALL " + Mathf.RoundToInt(totalCost);
+            var held = KazGame.Items.PlayerInventory.Instance != null ? KazGame.Items.PlayerInventory.Instance.EquippedWeapon : null;
+            if (held != null && SpellUses.Max(shownSpell.Kind.ToString()) > 0)
+                costText += " x" + SpellUses.Left(held, shownSpell.Kind.ToString());
             int costScale = Mathf.Max(1, u * 3 / 4);
             float costWidth = PixelGui.TextWidth(costText, costScale);
             Color costColor = affordable ? new Color(0.6f, 0.82f, 1f, ease) : new Color(1f, 0.35f, 0.3f, ease);

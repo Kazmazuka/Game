@@ -43,8 +43,8 @@ namespace KazGame.Dungeon
     /// </summary>
     public sealed class DungeonLayout
     {
-        public const int GridW = 30;
-        public const int GridH = 30;
+        public const int GridW = 40;
+        public const int GridH = 40;
         public const float CellSize = 2f;
         public const float OriginX = -GridW * CellSize * 0.5f;
         public const float OriginZ = -GridH * CellSize * 0.5f;
@@ -52,8 +52,8 @@ namespace KazGame.Dungeon
         public const int CorridorWidth = 2;
         // 30x30 を 9セル角の 3x3 スロットに分け、隣り合うスロットだけを直線通路で結ぶ（交差もループも起きない）
         const int Slots = 3;
-        const int SlotSize = 9;
-        const int BossRoomSize = 7;
+        const int SlotSize = 13;
+        const int BossRoomSize = 11;
 
         public readonly int Seed;
         public readonly bool[,] Floor = new bool[GridW, GridH];
@@ -130,7 +130,7 @@ namespace KazGame.Dungeon
         {
             path.Clear(); branchSlots.Clear(); branchParents.Clear();
             bool[] used = new bool[Slots * Slots];
-            int length = rng.Next(5, 7);
+            int length = KazGame.Floors.FloorRunManager.CurrentFloor == 1 ? rng.Next(4, 6) : rng.Next(5, 7);
             int current = rng.Next(Slots * Slots);
             path.Add(current);
             used[current] = true;

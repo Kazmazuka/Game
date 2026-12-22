@@ -32,8 +32,10 @@ namespace KazGame.GameLoop
         public static readonly List<DungeonDefinition> All = new List<DungeonDefinition>
         {
             new DungeonDefinition(1, "石の地下迷宮", "石の守護者が眠る地下3階のダンジョン。", "最初から挑戦できる", 3, () => true),
-            new DungeonDefinition(2, "？？？", "未解放", "未解放", 3, () => false),
-            new DungeonDefinition(3, "？？？", "未解放", "未解放", 3, () => false),
+            new DungeonDefinition(2, "苔むす水没遺跡", "水に沈んだ遺跡。敵は強いが、良い物が眠る。", "石の地下迷宮を1回クリア", 3,
+                () => KazGame.Floors.FloorRunManager.ClearCount >= 1),
+            new DungeonDefinition(3, "溶岩の鍛冶遺跡", "溶岩に呑まれた鍛冶の遺跡。敵は非常に強いが、報酬も大きい。", "苔むす水没遺跡を1回クリア", 3,
+                () => KazGame.Floors.FloorRunManager.DrownedClearCount >= 1),
         };
 
         public static int SelectedId = 1;
@@ -73,7 +75,7 @@ namespace KazGame.GameLoop
             IsOpen = true;
             onDepart = depart;
             openedFrame = Time.frameCount;
-            cursor = Mathf.Max(0, DungeonCatalog.All.IndexOf(DungeonCatalog.Selected));
+            cursor = Mathf.Max(0, DungeonCatalog.All.FindIndex(d => d.Id == KazGame.Dungeon.SelectionReset.LastId));
             // InventoryUI と同じく、開いている間は CursorLockController を止める
             if (!reenablePending)
             {
@@ -146,7 +148,9 @@ namespace KazGame.GameLoop
         {
             DungeonDefinition d = DungeonCatalog.All[index];
             if (!d.IsUnlocked) return;
+            KazGame.Save.SaveSystem.SaveNow(); // 入る直前のキャンプ状態を保存
             DungeonCatalog.SelectedId = d.Id;
+            KazGame.Difficulty.DifficultySettings.Refresh(); // ダンジョン倍率を敵の生成前に反映
             Action depart = onDepart;
             Close();
             if (depart != null) depart();

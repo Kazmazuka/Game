@@ -305,7 +305,7 @@ namespace KazGame.Enemies
             TakeDamage(new KazGame.Core.DamageInfo(
                 KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage,
                 KazGame.Core.DamageType.Physical, hitPoint, to.normalized,
-                player != null ? player.gameObject : null));
+                player != null ? player.gameObject : null)); KazGame.Items.LootPouch.Wear();
         }
 
         private void SpawnHitBurst()
@@ -352,6 +352,7 @@ namespace KazGame.Enemies
             {
                 dead = true;
                 KazGame.Items.DropSystem.SpawnDrop(transform.position);
+                KazGame.Quests.QuestBoard.EnemyKilled(this);
                 if (KazGame.Magic.ManaPool.Instance != null)
                     KazGame.Magic.ManaPool.Instance.Restore(8f); // 撃破でMP小回復
                 Destroy(gameObject);

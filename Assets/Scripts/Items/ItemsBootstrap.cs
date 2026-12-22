@@ -29,7 +29,9 @@ namespace KazGame.Items
             GameObject root = new GameObject("KazItemSystems");
             Object.DontDestroyOnLoad(root);
 
-            GrantStarterWeapon(root.AddComponent<PlayerInventory>());
+            PlayerInventory inventory = root.AddComponent<PlayerInventory>();
+            // セーブがあれば SaveSystem が復元するので、初期武器は付与しない
+            if (!KazGame.Save.SaveSystem.HasSave) GrantStarterWeapon(inventory);
             root.AddComponent<DropInteractor>();
             root.AddComponent<InventoryUI>();
         }

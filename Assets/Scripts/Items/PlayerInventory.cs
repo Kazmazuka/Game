@@ -117,12 +117,30 @@ namespace KazGame.Items
 
         public bool Equip(ItemData item)
         {
-            if (item == null || item.Kind != ItemKind.Weapon || !items.Contains(item))
+            if (item == null || item.Kind != ItemKind.Weapon || item.MaterialOnly || !items.Contains(item))
             {
                 return false;
             }
 
             EquippedWeapon = item;
+            RaiseChanged();
+            return true;
+        }
+
+        /// <summary>セーブ復元用。中身を丸ごと置き換える（容量判定・素材の重ねはしない）。</summary>
+        public void RestoreAll(List<ItemData> saved, int equippedIndex)
+        {
+            items.Clear();
+            items.AddRange(saved);
+            EquippedWeapon = equippedIndex >= 0 && equippedIndex < items.Count && items[equippedIndex].IsWeapon
+                && !items[equippedIndex].MaterialOnly ? items[equippedIndex] : null;
+            RaiseChanged();
+        }
+
+        public bool Remove(ItemData item)
+        {
+            if (!items.Remove(item)) return false;
+            if (EquippedWeapon == item) EquippedWeapon = null;
             RaiseChanged();
             return true;
         }

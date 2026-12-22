@@ -322,6 +322,26 @@ namespace KazGame.Enemies
             }
         }
 
+        /// <summary>直進移動。壁に当たったら手前で止まり false（突進用・壁沿いに滑らない）。</summary>
+        protected bool MoveStraight(Vector3 delta)
+        {
+            delta.y = 0f;
+            float len = delta.magnitude;
+            if (len < 0.0001f) return true;
+            Vector3 dir = delta / len;
+            RaycastHit hit;
+            if (!FirstWall(dir, len + 0.02f, out hit))
+            {
+                transform.position += delta;
+                return true;
+            }
+            transform.position += dir * Mathf.Clamp(hit.distance - 0.02f, 0f, len);
+            return false;
+        }
+
+        /// <summary>被弾フラッシュ中か。</summary>
+        protected bool Flashing { get { return flashTimer > 0f; } }
+
         protected static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
         protected float FlatDistanceToPlayer { get { return Flat(PlayerCenter - transform.position).magnitude; } }
@@ -344,7 +364,7 @@ namespace KazGame.Enemies
             if (Vector3.Angle(Flat(eye.forward), to) > WeaponSpellResolver.SwingHalfAngle) return;
             if (!LineClear(eye.position, Center)) return; // 壁越しには当たらない
             TakeDamage(new DamageInfo(WeaponSpellResolver.SwingMeleeDamage, DamageType.Physical,
-                Center, to.normalized, playerTf.gameObject));
+                Center, to.normalized, playerTf.gameObject)); KazGame.Items.LootPouch.Wear();
         }
 
         public void RescaleHp(float ratio) { hp *= ratio; }
@@ -376,10 +396,13 @@ namespace KazGame.Enemies
             body.enabled = false; // ドロップの着地判定を邪魔しない
             VoxelFx.Burst(Center, DeathPalette, 30, 4.5f, 0.13f, 0.8f, 10f, FxBlend.Opaque, Vector3.up);
             Vector3 ground = new Vector3(transform.position.x, floorY, transform.position.z);
-            DropSystem.SpawnDrop(ground);
+            SpawnLoot(ground);
+            KazGame.Quests.QuestBoard.EnemyKilled(this);
             if (ManaPool.Instance != null) ManaPool.Instance.Restore(8f);
             Destroy(gameObject);
         }
+
+        protected virtual void SpawnLoot(Vector3 ground) { DropSystem.SpawnDrop(ground); }
 
         void SetFlash(bool on)
         {

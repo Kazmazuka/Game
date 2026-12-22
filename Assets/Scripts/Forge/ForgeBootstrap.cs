@@ -58,7 +58,7 @@ namespace KazGame.Forge
         {
             PlayerInventory inv = PlayerInventory.Instance;
             ItemData w = inv != null ? inv.EquippedWeapon : null;
-            if (w != null && w.Durability > 0) w.Durability--;
+            // 耐久は命中時に LootPouch.Wear() で消費する
         }
 
         private void Update()

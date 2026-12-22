@@ -9,9 +9,9 @@ namespace KazGame.Items
     {
         // ---- ドロップ ----
         /// <summary>武器になる確率（残りは素材）。</summary>
-        public static float WeaponDropChance = 0.45f;
+        public static float WeaponDropChance = 0.12f;
         /// <summary>2個目もドロップする確率（1個目は必ず出る）。</summary>
-        public static float ExtraDropChance = 0.25f;
+        public static float ExtraDropChance = 0.08f;
         /// <summary>1ドットの一辺 (m)。16x16アイコンなら 16 * この値 の大きさになる。</summary>
         public static float PixelSize = 0.03f;
         /// <summary>メッシュの厚み (m)。</summary>

@@ -16,6 +16,8 @@ namespace KazGame.Items
         /// <summary>抽選して1〜2個ドロップする。</summary>
         public static void SpawnDrop(Vector3 position)
         {
+            KazGame.Items.LootPouch.RollEnemyCoins(position);
+            if (Random.value >= 0.45f) return; // アイテムは45%
             int count = Random.value < ItemSettings.ExtraDropChance ? 2 : 1;
             float baseAngle = Random.value * Mathf.PI * 2f;
             for (int i = 0; i < count; i++)

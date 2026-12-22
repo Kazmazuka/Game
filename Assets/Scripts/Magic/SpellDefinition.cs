@@ -9,7 +9,9 @@ namespace KazGame.Magic
         IceLance,
         Lightning,
         GaleBlade,
-        RockBullet
+        RockBullet,
+        PoisonMist,
+        ShadowBolt
     }
 
     /// <summary>魔法1種のデータ。</summary>
@@ -41,9 +43,9 @@ namespace KazGame.Magic
     }
 
     /// <summary>仮の魔法3種。順番がスペルホイールの並び（上から時計回り）。</summary>
-    public static class SpellLibrary
+    public static partial class SpellLibrary
     {
-        public static readonly SpellDefinition[] All = new SpellDefinition[]
+        internal static readonly SpellDefinition[] Base = new SpellDefinition[]
         {
             new SpellDefinition
             {

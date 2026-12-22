@@ -21,11 +21,11 @@ using KazGame.Weapons;
 namespace KazGame.Enemies
 {
     [DisallowMultipleComponent]
-    public class BossGolem : MonoBehaviour, IDamageable
+    public partial class BossGolem : MonoBehaviour, IDamageable
     {
         // ------------------------------------------------------------ 仕様数値
-        public const string BossName = "石の守護者";
-        public static float MaxHp { get { return 600f * KazGame.Difficulty.DifficultySettings.HpMultiplier; } }
+        public static string BossName { get { if (KazGame.Dungeon.FrozenTheme.IsFrozen) return "氷結の守護者"; return KazGame.Dungeon.DungeonTheme.IsLava ? "溶岩の守護者" : KazGame.Dungeon.DungeonTheme.IsDrowned ? "水没の守護者" : "石の守護者"; } }
+        public static float MaxHp { get { return 600f * KazGame.Difficulty.DifficultySettings.HpMultiplier * KazGame.Dungeon.DungeonTheme.BossExtra * KazGame.Dungeon.FrozenTheme.BossHp; } }
 
         public const float AggroRange = 18f;          // この距離にプレイヤーが入ると戦闘開始
         public const float LoseRange = 45f;           // これ以上離れたらリセット
@@ -35,14 +35,14 @@ namespace KazGame.Enemies
 
         public const float SlamTriggerRange = 4.5f;   // 叩きつけを使う距離
         public const float SlamRadius = 4f;
-        public static float SlamDamage { get { return 25f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
+        public static float SlamDamage { get { return 25f * KazGame.Difficulty.DifficultySettings.DamageMultiplier * KazGame.Dungeon.DungeonTheme.BossExtra * KazGame.Dungeon.FrozenTheme.BossDamage; } }
         public const float SlamTelegraph = 0.8f;      // 予兆リング表示時間
         public const float SlamForwardOffset = 1.2f;  // 衝撃中心は正面1.2m（拳が叩きつける位置）
 
-        public const float RockMinRange = 6.5f;
+        public const float RockMinRange = 6f;
         public const float RockMaxRange = 32f;
         public const float RockRadius = 2f;
-        public static float RockDamage { get { return 15f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
+        public static float RockDamage { get { return 15f * KazGame.Difficulty.DifficultySettings.DamageMultiplier * KazGame.Dungeon.DungeonTheme.BossExtra * KazGame.Dungeon.FrozenTheme.BossDamage; } }
 
         public const float SwingRange = 4.6f;         // スライム(3.2m)より少し広い
         public const float SwingAngle = 60f;
@@ -206,6 +206,7 @@ namespace KazGame.Enemies
         // ============================================================ 見た目の組み立て
         MatEntry GetMat(Color c, Color emis)
         {
+            BossVariant.Remap(ref c, ref emis);
             string key = c.r.ToString("F2") + "_" + c.g.ToString("F2") + "_" + c.b.ToString("F2") + "_" + emis.r.ToString("F2") + emis.g.ToString("F2") + emis.b.ToString("F2");
             MatEntry e;
             if (matByKey.TryGetValue(key, out e)) return e;
@@ -318,6 +319,7 @@ namespace KazGame.Enemies
             Box(upper, V(0.2f, 2.72f, 0.48f), V(0.2f, 0.1f, 0.06f), eyeEntry, false, "EyeR");
             Box(upper, V(-0.15f, 3.1f, 0f), V(0.55f, 0.1f, 0.5f), moss, false, "Moss");
             Box(upper, V(0.25f, 3.14f, -0.1f), V(0.25f, 0.08f, 0.3f), moss2, false, "Moss");
+            AddVariantDecor();
 
             ApplyColors(0f);
         }
@@ -326,7 +328,7 @@ namespace KazGame.Enemies
         void SetEye(bool angry, float intensity)
         {
             if (eyeEntry == null) return;
-            Color c = angry ? new Color(1f, 0.12f, 0.08f) : new Color(0.35f, 0.95f, 1f);
+            Color c = angry ? new Color(1f, 0.12f, 0.08f) : BossVariant.CalmEye();
             eyeEntry.baseCol = c;
             eyeEntry.emis = c * intensity;
             ApplyColors(flashT > 0f ? Mathf.Clamp01(flashT / FlashDuration) : 0f);
@@ -535,7 +537,8 @@ namespace KazGame.Enemies
             attackCd -= dt;
             if (attackCd <= 0f && HasLineOfSight(pl))
             {
-                if (dist <= SlamTriggerRange)
+                if (TryStartSpecial(dist)) { }
+                else if (dist <= SlamTriggerRange)
                 {
                     state = State.Attack;
                     StartCoroutine(SlamRoutine());
@@ -690,7 +693,7 @@ namespace KazGame.Enemies
 
             Vector3 hitPoint = BodyCenter - to.normalized * 0.9f;
             ApplyDamage(KazGame.Magic.WeaponSpellResolver.SwingMeleeDamage, hitPoint,
-                DamageType.Physical, to.normalized);
+                DamageType.Physical, to.normalized); KazGame.Items.LootPouch.Wear();
         }
 
         void ApplyDamage(float amount, Vector3 point, DamageType type, Vector3 direction)
@@ -975,7 +978,8 @@ namespace KazGame.Enemies
             try
             {
                 Vector3 c = transform.position;
-                int materialCount = Random.Range(3, 6);   // 3〜5個
+                KazGame.Items.CoinDrop.Spawn(transform.position, Random.Range(40, 61));
+                int materialCount = Random.Range(2, 4);   // 3〜5個
                 int total = 1 + materialCount;
                 float baseAngle = Random.Range(0f, 360f);
 

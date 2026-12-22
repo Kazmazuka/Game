@@ -221,7 +221,7 @@ namespace KazGame.Player
             }
             if (viewCamera != null && (env > 0f || fovChanged))
             {
-                viewCamera.fieldOfView = baseFov + stepFov * env;
+                viewCamera.fieldOfView = baseFov + 16f * env; // ステップ中の視野拡大
                 fovChanged = env > 0f;
             }
         }

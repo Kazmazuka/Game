@@ -55,6 +55,12 @@ namespace KazGame.Items
             get { return Class.MpCostMult * MpCostMult; }
         }
 
+        /// <summary>素材専用（装備不可）。</summary>
+        public bool MaterialOnly;
+        /// <summary>回数制限魔法の残り回数（SpellKind名 → 回数）。</summary>
+        public readonly System.Collections.Generic.Dictionary<string, int> Uses =
+            new System.Collections.Generic.Dictionary<string, int>();
+
         // 素材
         public string MaterialTypeJa;
         public string MaterialTypeEn;

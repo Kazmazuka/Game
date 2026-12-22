@@ -4,13 +4,13 @@ using KazGame.Player;
 
 namespace KazGame.Enemies
 {
-    public sealed class EnemySkeleton : EnemyBase
+    public class EnemySkeleton : EnemyBase
     {
         public const float Hp = 100f;
         public const float Speed = 2.8f;
         public const float AttackRange = 2.0f;
         public static float Damage { get { return 14f * KazGame.Difficulty.DifficultySettings.DamageMultiplier; } }
-        public const float Windup = 0.32f;
+        public const float Windup = 0.75f;
         public const float Recover = 0.45f;
 
         static readonly Color Bone = new Color(0.86f, 0.83f, 0.70f);

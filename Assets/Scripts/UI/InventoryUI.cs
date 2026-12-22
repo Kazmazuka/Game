@@ -24,6 +24,7 @@ namespace KazGame.UI
         private readonly List<ItemData> view = new List<ItemData>();
         private int cursor;
         private int scroll;
+        private InventorySortMode sortMode = InventorySortMode.Acquired; // セーブしない
         private string status;
         private float statusUntil;
 
@@ -36,7 +37,7 @@ namespace KazGame.UI
 
         private struct Layout
         {
-            public Rect panel, header, list, detail, footer, equipButton;
+            public Rect panel, header, list, detail, footer, equipButton, sortButton;
             public float rowH, pad;
             public int visibleRows, fs;
         }
@@ -149,6 +150,9 @@ namespace KazGame.UI
 
         private void LateUpdate()
         {
+            Highlighted = IsOpen ? SelectedItem() : null;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (Highlighted != null && kb != null && kb.gKey.wasPressedThisFrame) KazGame.Items.Weight.Discard(Highlighted);
             if (IsOpen)
             {
                 // 他の何かがロックしても、開いている間は解放を維持する
@@ -231,6 +235,10 @@ namespace KazGame.UI
                         cursor = row;
                         Activate(row);
                     }
+                    else if (lay.sortButton.Contains(p))
+                    {
+                        CycleSort();
+                    }
                     else if (lay.equipButton.Contains(p) && SelectedItem() != null && SelectedItem().IsWeapon)
                     {
                         Activate(cursor);
@@ -279,6 +287,8 @@ namespace KazGame.UI
             scroll = Mathf.Clamp(scroll, 0, Mathf.Max(0, view.Count - lay.visibleRows));
         }
 
+        public static ItemData Highlighted { get; private set; }
+
         private ItemData SelectedItem()
         {
             return cursor >= 0 && cursor < view.Count ? view[cursor] : null;
@@ -324,7 +334,14 @@ namespace KazGame.UI
             }
         }
 
-        // 武器 → 素材、レアリティの高い順、名前順（安定ソート）
+        private void CycleSort()
+        {
+            sortMode = InventorySort.Next(sortMode);
+            RebuildView();
+            MoveCursor(0); // 選択中の項目が見える位置までスクロール
+        }
+
+        // 表示順だけを作り直す（PlayerInventory.Items は変えない）
         private void RebuildView()
         {
             PlayerInventory inventory = PlayerInventory.Instance;
@@ -333,10 +350,7 @@ namespace KazGame.UI
             view.Clear();
             if (inventory != null)
             {
-                view.AddRange(inventory.Items
-                    .OrderBy(i => i.IsWeapon ? 0 : 1)
-                    .ThenByDescending(i => i.Rarity)
-                    .ThenBy(i => i.NameEn));
+                view.AddRange(InventorySort.Apply(inventory.Items, sortMode));
             }
 
             int found = selected != null ? view.IndexOf(selected) : -1;
@@ -372,6 +386,7 @@ namespace KazGame.UI
             l.rowH = l.fs * 2.6f;
             l.visibleRows = Mathf.Max(1, Mathf.FloorToInt(l.list.height / l.rowH));
             l.equipButton = new Rect(l.detail.x + l.pad, l.detail.yMax - l.fs * 2.4f - l.pad, l.detail.width - 2f * l.pad, l.fs * 2.4f);
+            l.sortButton = new Rect(l.header.x + l.fs * 9f, l.header.y, l.fs * 14f, l.fs * 1.6f);
             return l;
         }
 
@@ -412,6 +427,12 @@ namespace KazGame.UI
             int cap = inventory != null ? inventory.Capacity : 0;
             ItemGui.Text(new Rect(h.x, h.y, h.width, fs * 1.6f),
                 ItemSettings.T("所持 ", "Items ") + count + " / " + cap, fs, new Color(0.75f, 0.75f, 0.85f), TextAnchor.UpperRight);
+
+            bool overSort = Mouse.current != null && lay.sortButton.Contains(MouseGuiPosition(Mouse.current));
+            ItemGui.Fill(lay.sortButton, overSort ? new Color(0.35f, 0.45f, 0.8f, 1f) : new Color(0.25f, 0.32f, 0.58f, 1f));
+            ItemGui.Frame(lay.sortButton, Mathf.Max(1f, fs * 0.08f), new Color(0.7f, 0.8f, 1f, 1f));
+            ItemGui.Text(lay.sortButton, ItemSettings.T("並び替え: ", "Sort: ") + InventorySort.Label(sortMode),
+                fs, Color.white, TextAnchor.MiddleCenter);
 
             ItemData eq = inventory != null ? inventory.EquippedWeapon : null;
             string label = ItemSettings.T("装備中の武器: ", "Equipped: ");
@@ -527,8 +548,21 @@ namespace KazGame.UI
                 return;
             }
 
+            // 比較欄の対象: マウス下の武器があればそれ（装備せずに比べられる）。上段と G は選択中の項目のまま
+            ItemData target = item;
+            bool preview = false;
+            if (Mouse.current != null)
+            {
+                int hover = RowAt(lay, MouseGuiPosition(Mouse.current));
+                if (hover >= 0 && view[hover].IsWeapon && view[hover] != item)
+                {
+                    target = view[hover];
+                    preview = true;
+                }
+            }
+
             Color rc = ItemData.RarityColor(item.Rarity);
-            float bigIcon = Mathf.Min(d.width * 0.38f, fs * 8f);
+            float bigIcon = Mathf.Min(d.width * 0.38f, fs * (item.IsWeapon ? 5f : 8f)); // 武器は比較欄の分だけ小さく
             Rect iconRect = new Rect(d.x + lay.pad, d.y + lay.pad, bigIcon, bigIcon);
             ItemGui.Fill(iconRect, new Color(1f, 1f, 1f, 0.05f));
             ItemGui.Frame(iconRect, Mathf.Max(1f, fs * 0.08f), new Color(rc.r, rc.g, rc.b, 0.8f));
@@ -592,6 +626,13 @@ namespace KazGame.UI
                 ItemGui.Frame(lay.equipButton, Mathf.Max(1f, fs * 0.08f), new Color(0.7f, 0.8f, 1f, 1f));
                 ItemGui.Text(lay.equipButton, equipped ? ItemSettings.T("装備中", "Equipped") : ItemSettings.T("装備する", "Equip"),
                     fs, Color.white, TextAnchor.MiddleCenter);
+            }
+
+            if (target.IsWeapon)
+            {
+                float h = WeaponCompare.Height(fs);
+                Rect box = new Rect(d.x + lay.pad, lay.equipButton.y - lay.pad * 0.5f - h, d.width - 2f * lay.pad, h);
+                WeaponCompare.Draw(box, target, inventory != null ? inventory.EquippedWeapon : null, preview, fs);
             }
         }
 

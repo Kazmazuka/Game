@@ -71,6 +71,9 @@ namespace KazGame.Magic
                 return;
             }
 
+            var inventory = KazGame.Items.PlayerInventory.Instance;
+            if (inventory != null) SpellUses.Consume(inventory.EquippedWeapon, spells);
+
             if (MagicSettings.CastDelay <= 0f)
             {
                 CastAll(spells);
@@ -115,7 +118,8 @@ namespace KazGame.Magic
 
             dir.Normalize();
 
-            if (spell.Kind == SpellKind.Lightning)
+            if (ExtraSpells.TryCast(spell, muzzle, dir, ignoreRoot)) { }
+            else if (spell.Kind == SpellKind.Lightning)
             {
                 LightningBolt.Cast(spell, camTransform, muzzle, ignoreRoot);
             }

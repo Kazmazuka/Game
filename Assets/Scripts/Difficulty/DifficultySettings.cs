@@ -27,8 +27,8 @@ namespace KazGame.Difficulty
 
         static int FloorIndex { get { return Mathf.Clamp(FloorRunManager.CurrentFloor, 1, 3) - 1; } }
 
-        public static float HpMultiplier { get { return LevelHp[(int)Current] * FloorHp[FloorIndex]; } }
-        public static float DamageMultiplier { get { return LevelDamage[(int)Current] * FloorDamage[FloorIndex]; } }
+        public static float HpMultiplier { get { return LevelHp[(int)Current] * FloorHp[FloorIndex] * KazGame.Dungeon.DungeonTheme.EnemyFactor * KazGame.Dungeon.FrozenTheme.EnemyFactor; } }
+        public static float DamageMultiplier { get { return LevelDamage[(int)Current] * FloorDamage[FloorIndex] * KazGame.Dungeon.DungeonTheme.EnemyFactor * KazGame.Dungeon.FrozenTheme.EnemyFactor; } }
         public static float DropRarityBias { get { return LevelRarityBias[(int)Current]; } }
         public static string CurrentName { get { return Names[(int)Current]; } }
         public static string NameOf(DifficultyLevel level) { return Names[(int)level]; }

@@ -34,7 +34,7 @@ namespace KazGame.Core
     ///   teleport_to_boss / teleport_to_chest / teleport_to_start / teleport_to_deepest
     ///   damage_player (value) / heal (value, 0=全回復) / mp_refill / mp_restore (value)
     ///   give_weapon / give_material / give_drop  アイテム付与（flag=trueで武器を即装備）
-    ///   spawn_enemy                            value: 0=slime 1=skeleton 2=goblin 3=bat（正面4m）
+    ///   spawn_enemy                            value: 0=slime 1=skeleton 2=goblin 3=bat 4=archer 5=charger（正面4m）
     ///   damage_nearest                         valueダメージを最寄りの敵へ（既定9999）
     ///   regenerate_dungeon                     value=seed（0=ランダム）
     ///   set_timescale                          value=倍率（0.05～4）
@@ -333,8 +333,8 @@ namespace KazGame.Core
             if (player == null) return "error: no player";
             Vector3 pos = player.transform.position + player.transform.forward * 4f;
             pos.y = player.transform.position.y;
-            string[] names = { "Slime", "Skeleton", "Goblin", "Bat" };
-            if (kind < 0 || kind >= names.Length) return "error: enemy kind 0..3";
+            string[] names = { "Slime", "Skeleton", "Goblin", "Bat", "SkeletonArcher", "ChargerGoblin" };
+            if (kind < 0 || kind >= names.Length) return "error: enemy kind 0..5";
             if (kind == 3) pos.y += EnemyBat.HoverHeight;
             var go = new GameObject(names[kind]);
             go.transform.position = pos; // Awakeがhomeを記録するのでAddComponentより先に置く
@@ -344,6 +344,8 @@ namespace KazGame.Core
                 case 0: go.AddComponent<EnemySlime>(); break;
                 case 1: go.AddComponent<EnemySkeleton>(); break;
                 case 2: go.AddComponent<EnemyGoblin>(); break;
+                case 4: go.AddComponent<EnemySkeletonArcher>(); break;
+                case 5: go.AddComponent<EnemyGoblinCharger>(); break;
                 default: go.AddComponent<EnemyBat>(); break;
             }
             return "ok: spawned " + names[kind] + " at " + pos;
