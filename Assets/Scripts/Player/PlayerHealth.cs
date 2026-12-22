@@ -313,7 +313,7 @@ namespace KazGame.Player
             float u = Mathf.Max(1f, Mathf.Round(Screen.height / 360f));   // 1ドット = u px（ドット調の拡大単位）
 
             DrawVignette(u);
-            DrawHpBar(u);
+            // HP表示はCircularHud（円形HUD）へ移行。DrawHpBarは未使用。
             DrawDeathOverlay(u);
         }
 

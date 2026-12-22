@@ -40,6 +40,7 @@ namespace KazGame.Magic
 
         private void OnGUI()
         {
+            return; // MP表示はCircularHud（円形HUD）へ移行。旧バーは描画しない。
             if (Event.current.type != EventType.Repaint)
             {
                 return;

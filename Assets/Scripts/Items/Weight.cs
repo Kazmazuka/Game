@@ -23,6 +23,8 @@ namespace KazGame.Items
                 return t;
             }
         }
+        public const float MaxWeight = 40f;
+        public static float TotalWeight { get { return Total; } }
         static float Equipped { get { var inv = PlayerInventory.Instance; return inv != null ? Of(inv.EquippedWeapon) : 0f; } }
         public static float Speed { get { return Mathf.Clamp(1f - (Total - 10f) * 0.008f, 0.75f, 1f) * KazGame.Dungeon.FrozenTheme.Slow; } }
         public static float Step { get { return Mathf.Clamp(1f - (Total - 10f) * 0.01f, 0.7f, 1f); } }
