@@ -16,6 +16,7 @@ namespace KazGame.Quests
             { true, true, true },   // ゴブリン
             { true, true, true },   // コウモリ
             { true, true, true },   // ミミック（各ダンジョンのB2以降）
+            { true, true, true },   // 闇魔法使い（石の迷宮はB3のみ）
         };
 
         static bool Possible(int enemy)
@@ -29,8 +30,8 @@ namespace KazGame.Quests
         public static int Pick()
         {
             var ok = new System.Collections.Generic.List<int>();
-            for (int i = 0; i < 5; i++) if (Possible(i)) ok.Add(i);
-            return ok.Count > 0 ? ok[UnityEngine.Random.Range(0, ok.Count)] : UnityEngine.Random.Range(0, 5);
+            for (int i = 0; i < 6; i++) if (Possible(i)) ok.Add(i);
+            return ok.Count > 0 ? ok[UnityEngine.Random.Range(0, ok.Count)] : UnityEngine.Random.Range(0, 6);
         }
     }
 }

@@ -10,15 +10,15 @@ namespace KazGame.Codex
     public static class CodexData
     {
         // 敵の派生クラス名（EnemySkeletonArcher は EnemySkeleton の派生なので、派生側から照合する）
-        static readonly string[] EnemyClasses = { "EnemySlime", "EnemySkeleton", "EnemySkeletonArcher", "EnemyGoblin", "EnemyGoblinCharger", "EnemyBat", "EnemyMimic" };
-        public static readonly string[] EnemyNames = { "スライム", "スケルトン", "弓スケルトン", "ゴブリン", "突進ゴブリン", "コウモリ", "ミミック" };
+        static readonly string[] EnemyClasses = { "EnemySlime", "EnemySkeleton", "EnemySkeletonArcher", "EnemyGoblin", "EnemyGoblinCharger", "EnemyBat", "EnemyMimic", "EnemyDarkMage" };
+        public static readonly string[] EnemyNames = { "スライム", "スケルトン", "弓スケルトン", "ゴブリン", "突進ゴブリン", "コウモリ", "ミミック", "闇魔法使い" };
         // BossVariant.Kind の順
         public static readonly string[] BossNames = { "石の守護者", "水没の守護者", "溶岩の守護者", "氷結の守護者" };
 
         static readonly string[] WeaponIds = { "short_sword", "dagger", "battle_axe", "mace", "wood_staff", "jelly_blade", "royal_axe", "earth_staff", "spear" };
         public static readonly string[] WeaponNames = { "ショートソード", "ダガー", "バトルアックス", "メイス", "ウッドスタッフ", "ゼリーブレード", "王家の大斧", "大地の杖", "槍" };
 
-        static readonly int[] enemyKills = new int[7];
+        static readonly int[] enemyKills = new int[8];
         const int LegacyEnemies = 6; // セーブ上は 0〜5=敵、6〜9=ボス、10〜=後から追加した敵
         static readonly int[] bossKills = new int[4];
         static readonly int[] stars = new int[9]; // 0 = 未入手

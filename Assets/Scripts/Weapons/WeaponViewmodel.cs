@@ -119,6 +119,9 @@ namespace KazGame.Weapons
 
         private bool swinging;
         private float swingTimer;
+        // 壁に向かって振ったとき: 振り下ろしの途中で弾かれて戻りに入る（敵への判定は振り始めに済んでいるので影響しない）
+        private bool wallBlocked, wallBounced;
+        private Vector3 wallPoint, wallNormal, bounceEuler, bounceOffset;
         // 振り始めた時点の武器種の速度倍率（振り途中で持ち替えても変えない）
         private float classSpeed = 1f;
         private SlashTrail slashTrail;
@@ -474,11 +477,28 @@ namespace KazGame.Weapons
             swingTimer = 0f;
             classSpeed = KazGame.Magic.WeaponSpellResolver.CurrentClass.SwingSpeed;
             ClearSlashTrail();
+            wallBounced = false;
+            wallBlocked = WallAhead();
             if (SwingStarted != null)
             {
                 SwingStarted();
             }
         }
+
+        /// <summary>射程内の最初の障害物が壁（ダメージを受けない物）なら true。敵が先にあれば false。</summary>
+        private bool WallAhead()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return false;
+            RaycastHit hit;
+            if (!Physics.Raycast(cam.transform.position, cam.transform.forward, out hit,
+                    KazGame.Magic.WeaponSpellResolver.SwingReach + 0.2f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (hit.collider.GetComponentInParent<KazGame.Core.IDamageable>() != null || hit.collider.transform.root == cam.transform.root) return false;
+            wallPoint = hit.point; wallNormal = hit.normal;
+            return true;
+        }
+
+        private static readonly Color[] WallSparks = { new Color(1f, 0.9f, 0.5f), Color.white, new Color(0.7f, 0.7f, 0.75f) };
 
         /// <summary>
         /// 突き刺し姿勢は静止姿勢の値を読み取って計算する（静止姿勢そのものは変えない）。
@@ -553,7 +573,7 @@ namespace KazGame.Weapons
 
         private void StartPlunge()
         {
-            float damage = KazGame.Magic.WeaponSpellResolver.MeleeDamage * plungeDamageMultiplier;
+            float damage = KazGame.Magic.WeaponSpellResolver.MeleeDamage * plungeDamageMultiplier * KazGame.Blessing.BlessingBuffs.AttackMultiplier;
             // 開始時は近接ダメージ0（扇形判定を出さない）。魔法と耐久消費はここで通常どおり
             if (!KazGame.Magic.WeaponSpellResolver.TryBeginSwing(0f))
             {
@@ -692,6 +712,19 @@ namespace KazGame.Weapons
                 {
                     RecordSlashTrail(k, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.3f)));
                 }
+                if (wallBlocked && !wallBounced && t >= 0.7f)
+                {
+                    // 壁に当たった: 火花を出して、今の姿勢から戻りへ入る（壁を貫通して振り切らない）
+                    wallBounced = true;
+                    hitStopDone = true;
+                    bounceEuler = swingEuler; bounceOffset = swingOffset;
+                    swingTimer = windup + strike;
+                    hitStopTimer = 0.05f;
+                    KazGame.Magic.VoxelFx.Burst(wallPoint + wallNormal * 0.05f, WallSparks, 14, 5f, 0.06f, 0.45f, 6f,
+                        KazGame.Magic.FxBlend.Opaque, wallNormal);
+                    PlayerLook wallLook = player != null ? player.GetComponent<PlayerLook>() : null;
+                    if (wallLook != null) wallLook.AddImpact(0.3f);
+                }
             }
             else if (swingTimer < windup + strike + recover)
             {
@@ -703,8 +736,8 @@ namespace KazGame.Weapons
                     return;
                 }
                 float k = Mathf.SmoothStep(0f, 1f, t);
-                swingEuler = Vector3.Lerp(current.strikeEuler, Vector3.zero, k);
-                swingOffset = Vector3.Lerp(current.strikeOffset, Vector3.zero, k);
+                swingEuler = Vector3.Lerp(wallBounced ? bounceEuler : current.strikeEuler, Vector3.zero, k);
+                swingOffset = Vector3.Lerp(wallBounced ? bounceOffset : current.strikeOffset, Vector3.zero, k);
                 StrikeProgress = -1f;
                 RecoverProgress = t;
                 // 振り終わった軌跡は飛ばず、その場で戻りの前半に消える

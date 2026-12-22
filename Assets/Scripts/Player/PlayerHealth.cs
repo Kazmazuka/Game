@@ -88,6 +88,15 @@ namespace KazGame.Player
             if (currentHp <= 0f) BeginDeath();
         }
 
+        /// <summary>一時的な最大HPの増減。増える時は現在HPも同じだけ増える。</summary>
+        public void AdjustMaxHp(float delta)
+        {
+            maxHp = Mathf.Max(1f, maxHp + delta);
+            if (delta > 0f && !dead) currentHp += delta;
+            currentHp = Mathf.Min(currentHp, maxHp);
+            trailHp = currentHp;
+        }
+
         public void Heal(float amount)
         {
             if (dead || amount <= 0f) return;
@@ -396,7 +405,7 @@ namespace KazGame.Player
             }
 
             string txt = "HP " + Mathf.CeilToInt(currentHp) + " / " + Mathf.CeilToInt(maxHp);
-            KazGame.Magic.PixelGui.Text(txt, x - pad, y - pad - 7f * u, Mathf.RoundToInt(u), new Color(1f, 0.96f, 0.9f, 1f), true);
+            KazGame.Magic.PixelGui.Text(txt, x - pad, y - pad - 7f * u, KazGame.Magic.PixelGui.Px, new Color(1f, 0.96f, 0.9f, 1f), true);
         }
 
         void DrawDeathOverlay(float u)

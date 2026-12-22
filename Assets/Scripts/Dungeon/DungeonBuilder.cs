@@ -93,7 +93,7 @@ namespace KazGame.Dungeon
             // 床セルを矩形にマージし、矩形ごとに凸凹メッシュ1枚（コライダーも同じ矩形）
             List<CellRect> rects = MergeRects(L.Floor, DungeonLayout.GridW, DungeonLayout.GridH);
 
-            Texture2D floorTex = FloorTextureData.CreateTexture();
+            Texture2D floorTex = DungeonFloorTexture.Create();
             Color32[] src = floorTex.GetPixels32();
             int sw = floorTex.width;
             int sh = floorTex.height;

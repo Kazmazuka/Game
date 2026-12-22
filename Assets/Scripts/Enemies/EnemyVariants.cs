@@ -58,6 +58,7 @@ namespace KazGame.Enemies
 
             for (int i = 0; i < archers; i++) Replace(slots, left, true);
             for (int i = 0; i < chargers; i++) Replace(slots, left, false);
+            EnemyDarkMage.ReplaceSome(slots, left, total, rng);
         }
 
         /// <summary>端数を確率にして丸める（期待値が expected に一致する）。</summary>

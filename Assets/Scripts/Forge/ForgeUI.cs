@@ -43,6 +43,7 @@ namespace KazGame.Forge
             IsOpen = true;
             shopMode = false;
             codexMode = false;
+            achievementMode = false;
             openedFrame = Time.frameCount;
             message = "";
 
@@ -133,9 +134,10 @@ namespace KazGame.Forge
 
             Fill(new Rect(0f, 0f, 960f, 600f), new Color(0.08f, 0.07f, 0.09f, 0.95f));
             if (codexMode) { DrawCodex(); GUI.matrix = oldMatrix; return; }
-            if (storageMode || boardMode || shopMode)
+            if (achievementMode) { DrawAchievements(); GUI.matrix = oldMatrix; return; }
+            if (rushMode || storageMode || boardMode || shopMode)
             {
-                if (storageMode) DrawStorage(inv); else if (boardMode) DrawBoard(inv); else DrawShop(inv);
+                if (rushMode) DrawRush(); else if (storageMode) DrawStorage(inv); else if (boardMode) DrawBoard(inv); else DrawShop(inv);
                 GUI.matrix = oldMatrix;
                 return;
             }

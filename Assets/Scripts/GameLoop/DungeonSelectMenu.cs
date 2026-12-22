@@ -31,7 +31,7 @@ namespace KazGame.GameLoop
         // 注意: 敵・ドロップのレアリティは現状 3階まで。4階以上を作る場合は ItemDatabase も要調整。
         public static readonly List<DungeonDefinition> All = new List<DungeonDefinition>
         {
-            new DungeonDefinition(1, "石の地下迷宮", "石の守護者が眠る地下3階のダンジョン。", "最初から挑戦できる", 3, () => true),
+            new DungeonDefinition(1, "石の地下迷宮", "石の守護者が眠る小さなダンジョン。ボスを倒せば脱出。", "最初から挑戦できる", 1, () => true),
             new DungeonDefinition(2, "苔むす水没遺跡", "水に沈んだ遺跡。敵は強いが、良い物が眠る。", "石の地下迷宮を1回クリア", 3,
                 () => KazGame.Floors.FloorRunManager.ClearCount >= 1),
             new DungeonDefinition(3, "溶岩の鍛冶遺跡", "溶岩に呑まれた鍛冶の遺跡。敵は非常に強いが、報酬も大きい。", "苔むす水没遺跡を1回クリア", 3,
@@ -202,6 +202,7 @@ namespace KazGame.GameLoop
                 Color text = open ? Color.white : new Color(0.5f, 0.5f, 0.55f);
                 string title = (i + 1) + ". " + d.Name + (open ? "（地下" + d.FloorCount + "階）" : "");
                 Label(new Rect(r.x + fs * 0.6f, r.y + fs * 0.4f, r.width, fs * 1.6f), title, fs * 1.1f, text, TextAnchor.MiddleLeft);
+                Label(new Rect(r.x, r.y + fs * 0.4f, r.width - fs * 0.6f, fs * 1.6f), "最速 " + KazGame.Records.ClearTimes.BestText(d.Id), fs * 0.9f, text, TextAnchor.MiddleRight);
                 Label(new Rect(r.x + fs * 0.6f, r.y + fs * 2.1f, r.width, fs * 1.4f), open ? d.Description : d.UnlockText, fs * 0.9f, text, TextAnchor.MiddleLeft);
             }
             Label(new Rect(panel.x, panel.yMax - fs * 2.4f, panel.width, fs * 1.8f),

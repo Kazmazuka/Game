@@ -21,6 +21,9 @@ namespace KazGame.Items
             new GameObject("LootPouch").AddComponent<LootPouch>();
         }
 
+        static int popValue; static float popUntil;
+        public static void NotifyCoin(int v) { popValue = Time.time < popUntil ? popValue + v : v; popUntil = Time.time + 1.4f; }
+
         public static void RollEnemyCoins(Vector3 p)
         {
             if (Random.value < 0.25f) CoinDrop.Spawn(p, Random.Range(1, 6));
@@ -52,12 +55,18 @@ namespace KazGame.Items
         {
             int u = Mathf.Max(1, Mathf.RoundToInt(Screen.height / 360f));
             float x = Screen.width - 120f * u, y = Screen.height - 24f * u;
-            PixelGui.Fill(x, y, 5f * u, 5f * u, new Color(1f, 0.8f, 0.2f));
-            PixelGui.Fill(x + 2 * u, y + u, u, 3f * u, new Color(0.65f, 0.45f, 0.05f));
-            PixelGui.Text("COIN " + Coins, x + 8 * u, y, u, Color.white, true);
+            int c = u * 2; // コイン表示は2倍の大きさ（位置は従来のまま）
+            PixelGui.Fill(x, y + c, 6f * c, 4f * c, new Color(0.65f, 0.45f, 0.05f));
+            PixelGui.Fill(x + c, y, 4f * c, 6f * c, new Color(0.65f, 0.45f, 0.05f));
+            PixelGui.Fill(x + c, y + c, 4f * c, 4f * c, new Color(1f, 0.82f, 0.22f));
+            PixelGui.Fill(x + 2 * c, y + 2 * c, c, 2f * c, new Color(0.65f, 0.45f, 0.05f));
+            string coinText = Coins.ToString();
+            PixelGui.Text(coinText, x + 8 * c, y + c, c, Color.white, true);
+            if (Time.time < popUntil)
+                PixelGui.Text("+" + popValue, x + 8 * c + PixelGui.TextWidth(coinText, c) + 2 * c, y + c, c, new Color(1f, 0.9f, 0.3f, Mathf.Clamp01((popUntil - Time.time) * 2f)), true);
             int wait = Mathf.CeilToInt(readyAt - Time.time);
             string s = "1:" + Potions[0] + "  2:" + Potions[1] + "  3:" + Potions[2] + (wait > 0 ? "  WAIT " + wait : "");
-            PixelGui.Text(s, x, y + 10 * u, u, wait > 0 ? Color.gray : Color.white, true);
+            PixelGui.Text(s, x, y + 14 * u, u, wait > 0 ? Color.gray : Color.white, true);
         }
     }
 }

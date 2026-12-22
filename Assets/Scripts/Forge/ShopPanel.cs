@@ -74,7 +74,7 @@ namespace KazGame.Forge
             {
                 int price = SellPrice(sold);
                 bool ok = sold.IsWeapon ? inv.Remove(sold) : inv.ConsumeMaterial(sold.Id, 1);
-                if (ok) { LootPouch.Coins += price; message = sold.DisplayName + " を " + price + " コインで売りました。"; }
+                if (ok) { LootPouch.Coins += price; KazGame.Achievements.AchievementData.AddCoins(price); message = sold.DisplayName + " を " + price + " コインで売りました。"; }
                 confirmSell = null;
             }
             GUI.Label(new Rect(20f, 562f, 920f, 24f), message);

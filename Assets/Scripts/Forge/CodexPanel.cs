@@ -30,9 +30,9 @@ namespace KazGame.Forge
             for (int i = 0; i < CodexData.EnemyNames.Length; i++)
                 KillRow(80f + i * 34f, CodexData.EnemyNames[i], CodexData.EnemyKillCount(i));
 
-            GUI.Label(new Rect(20f, 324f, 440f, 24f), "ボス（討伐数）");
+            GUI.Label(new Rect(20f, 358f, 440f, 24f), "ボス（討伐数）");
             for (int i = 0; i < CodexData.BossNames.Length; i++)
-                KillRow(350f + i * 34f, CodexData.BossNames[i], CodexData.BossKillCount(i));
+                KillRow(384f + i * 34f, CodexData.BossNames[i], CodexData.BossKillCount(i));
 
             GUI.Label(new Rect(490f, 52f, 450f, 24f), "武器（入手した中の最高★）");
             for (int i = 0; i < CodexData.WeaponNames.Length; i++)

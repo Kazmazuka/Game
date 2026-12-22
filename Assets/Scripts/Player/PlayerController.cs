@@ -269,7 +269,7 @@ namespace KazGame.Player
 
             // --- 水平移動 ---
             Vector3 wishDirection = transform.right * moveInput.x + transform.forward * moveInput.y;
-            float targetSpeed = walkSpeed * KazGame.Items.Weight.Speed;
+            float targetSpeed = walkSpeed * KazGame.Items.Weight.Speed * KazGame.Blessing.BlessingBuffs.SpeedMultiplier;
             float acceleration = grounded ? groundAcceleration : airAcceleration;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, wishDirection * targetSpeed, acceleration * dt);
 

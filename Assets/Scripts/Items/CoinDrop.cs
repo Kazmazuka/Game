@@ -14,13 +14,17 @@ namespace KazGame.Items
             value = Mathf.RoundToInt(value * KazGame.Dungeon.DungeonTheme.RewardFactor * KazGame.Dungeon.FrozenTheme.Reward);
             var root = new GameObject("Coin");
             root.transform.position = new Vector3(p.x, 0.4f, p.z);
-            var g = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(g.GetComponent<Collider>());
-            g.transform.SetParent(root.transform, false);
-            g.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            g.transform.localScale = new Vector3(0.36f, 0.05f, 0.36f);
             var m = new Material(KazGame.Dungeon.ChestTextureData.GetLockMaterial());
-            g.GetComponent<Renderer>().material = m;
+            // ドット調の八角形（3つの板の重ね）
+            Vector3[] parts = { new Vector3(0.3f, 0.14f, 0.06f), new Vector3(0.14f, 0.3f, 0.06f), new Vector3(0.24f, 0.24f, 0.06f) };
+            foreach (Vector3 s in parts)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(g.GetComponent<Collider>());
+                g.transform.SetParent(root.transform, false);
+                g.transform.localScale = s;
+                g.GetComponent<Renderer>().sharedMaterial = m;
+            }
             var c = root.AddComponent<CoinDrop>();
             c.value = value; c.floor = KazGame.Dungeon.DungeonBootstrap.CurrentLayout;
         }
@@ -35,6 +39,10 @@ namespace KazGame.Items
             Vector3 d = player.transform.position - transform.position; d.y = 0f;
             if (d.sqrMagnitude > 2.6f) return;
             LootPouch.Coins += value;
+            KazGame.Achievements.AchievementData.AddCoins(value);
+            LootPouch.NotifyCoin(value);
+            KazGame.Magic.VoxelFx.Burst(transform.position + Vector3.up * 0.3f, new[] { new Color(1f, 0.85f, 0.25f), Color.white, new Color(0.8f, 0.55f, 0.1f) },
+                10, 3.5f, 0.07f, 0.5f, 3f, KazGame.Magic.FxBlend.Opaque, Vector3.up);
             Destroy(gameObject);
         }
 

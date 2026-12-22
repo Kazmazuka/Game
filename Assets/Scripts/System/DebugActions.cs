@@ -333,8 +333,8 @@ namespace KazGame.Core
             if (player == null) return "error: no player";
             Vector3 pos = player.transform.position + player.transform.forward * 4f;
             pos.y = player.transform.position.y;
-            string[] names = { "Slime", "Skeleton", "Goblin", "Bat", "SkeletonArcher", "ChargerGoblin" };
-            if (kind < 0 || kind >= names.Length) return "error: enemy kind 0..5";
+            string[] names = { "Slime", "Skeleton", "Goblin", "Bat", "SkeletonArcher", "ChargerGoblin", "DarkMage" };
+            if (kind < 0 || kind >= names.Length) return "error: enemy kind 0..6";
             if (kind == 3) pos.y += EnemyBat.HoverHeight;
             var go = new GameObject(names[kind]);
             go.transform.position = pos; // Awakeがhomeを記録するのでAddComponentより先に置く
@@ -346,6 +346,7 @@ namespace KazGame.Core
                 case 2: go.AddComponent<EnemyGoblin>(); break;
                 case 4: go.AddComponent<EnemySkeletonArcher>(); break;
                 case 5: go.AddComponent<EnemyGoblinCharger>(); break;
+                case 6: go.AddComponent<EnemyDarkMage>(); break;
                 default: go.AddComponent<EnemyBat>(); break;
             }
             return "ok: spawned " + names[kind] + " at " + pos;

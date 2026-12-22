@@ -20,7 +20,7 @@ namespace KazGame.Quests
         {
             get
             {
-                if (Kind == QuestKind.Boss) return "ボス討伐 x1";
+                if (Kind == QuestKind.Boss) return QuestBossRules.Title(Enemy);
                 if (Kind == QuestKind.Chest) return "宝箱を開ける x" + Target;
                 return QuestBoard.EnemyNames[Enemy] + "を討伐 x" + Target;
             }
@@ -30,9 +30,9 @@ namespace KazGame.Quests
     /// <summary>キャンプの依頼板の状態・進捗検知・HUD。討伐カウントはダンジョン内のみ。</summary>
     public class QuestBoard : MonoBehaviour
     {
-        public static readonly string[] EnemyNames = { "スライム", "スケルトン", "ゴブリン", "コウモリ", "ミミック" };
-        static readonly string[] EnemyTypeKey = { "Slime", "Skeleton", "Goblin", "Bat", "Mimic" };
-        static readonly int[] EnemyUnit = { 9, 15, 13, 11, 120 };
+        public static readonly string[] EnemyNames = { "スライム", "スケルトン", "ゴブリン", "コウモリ", "ミミック", "闇魔法使い" };
+        static readonly string[] EnemyTypeKey = { "Slime", "Skeleton", "Goblin", "Bat", "Mimic", "DarkMage" };
+        static readonly int[] EnemyUnit = { 9, 15, 13, 11, 120, 40 };
 
         public static readonly List<Quest> Offers = new List<Quest>();
         public static Quest Active;
@@ -61,19 +61,20 @@ namespace KazGame.Quests
                 q.Kind = QuestKind.Kill; q.Enemy = QuestEnemyRules.Pick();
                 q.Target = 6 + tier / 2 + Random.Range(0, 4);
                 if (q.Enemy == 4) q.Target = 1; // 出現が稀
+                if (q.Enemy == 5) q.Target = Random.Range(2, 4);
                 q.Reward = Mathf.RoundToInt(EnemyUnit[q.Enemy] * q.Target * mult);
             }
             else if (r < 0.75f)
             {
                 q.Kind = QuestKind.Boss; q.Target = 1;
-                q.Reward = Mathf.RoundToInt(150f * (1f + 0.15f * tier));
+                q.Enemy = QuestBossRules.PickDungeon(); q.Reward = QuestBossRules.Reward(q.Enemy);
             }
             else
             {
                 q.Kind = QuestKind.Chest; q.Target = 2 + tier / 3 + Random.Range(0, 3);
                 q.Reward = Mathf.RoundToInt(45f * q.Target * mult);
             }
-            q.Reward = Mathf.Clamp(q.Reward, 60, 300);
+            if (q.Kind != QuestKind.Boss) q.Reward = Mathf.Clamp(q.Reward, 60, 300);
             return q;
         }
 
@@ -82,7 +83,8 @@ namespace KazGame.Quests
             for (int guard = 0; Offers.Count < 3 && guard < 40; guard++)
             {
                 Quest q = Roll();
-                if (!Offers.Exists(o => o.Kind == q.Kind && o.Enemy == q.Enemy) && (Active == null || Active.Kind != q.Kind || Active.Enemy != q.Enemy))
+                if (!Offers.Exists(o => o.Kind == q.Kind && (o.Enemy == q.Enemy || q.Kind == QuestKind.Boss))
+                    && (Active == null || Active.Kind != q.Kind || (Active.Enemy != q.Enemy && q.Kind != QuestKind.Boss)))
                     Offers.Add(q);
             }
         }
@@ -101,6 +103,8 @@ namespace KazGame.Quests
             if (Active == null || !Active.Done) return 0;
             int reward = Active.Reward;
             LootPouch.Coins += reward;
+            KazGame.Achievements.AchievementData.AddCoins(reward);
+            KazGame.Achievements.AchievementData.AddQuest();
             Active = null; Refill();
             return reward;
         }
@@ -123,6 +127,7 @@ namespace KazGame.Quests
         {
             if (Active == null || Active.Kind != kind || !DungeonBootstrap.IsDungeonActive) return;
             if (kind == QuestKind.Kill && Active.Enemy != enemy) return;
+            if (kind == QuestKind.Boss && Active.Enemy != 0 && Active.Enemy != enemy) return;
             Active.Progress = Mathf.Min(Active.Target, Active.Progress + 1);
         }
 
@@ -148,7 +153,11 @@ namespace KazGame.Quests
             poll = 0.4f;
             if (!DungeonBootstrap.IsDungeonActive) { bosses.Clear(); chests.Clear(); return; }
             foreach (BossGolem b in FindObjectsByType<BossGolem>())
-                if (bosses.Add(b)) b.Died += () => Add(QuestKind.Boss, 0);
+                if (bosses.Add(b))
+                {
+                    BossGolem boss = b;
+                    b.Died += () => { if (QuestBossRules.Counts(boss)) Add(QuestKind.Boss, QuestBossRules.CurrentBossDungeon); };
+                }
             foreach (TreasureChest c in FindObjectsByType<TreasureChest>())
             {
                 bool seen = chests.Contains(c);

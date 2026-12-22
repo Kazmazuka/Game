@@ -130,7 +130,7 @@ namespace KazGame.Dungeon
         {
             path.Clear(); branchSlots.Clear(); branchParents.Clear();
             bool[] used = new bool[Slots * Slots];
-            int length = KazGame.Floors.FloorRunManager.CurrentFloor == 1 ? rng.Next(4, 6) : rng.Next(5, 7);
+            int length = KazGame.GameLoop.DungeonCatalog.SelectedId == 1 ? rng.Next(2, 4) : KazGame.Floors.FloorRunManager.CurrentFloor == 1 ? rng.Next(4, 6) : rng.Next(5, 7);
             int current = rng.Next(Slots * Slots);
             path.Add(current);
             used[current] = true;

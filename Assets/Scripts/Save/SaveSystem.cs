@@ -27,6 +27,8 @@ namespace KazGame.Save
             public System.Collections.Generic.List<SavedItem> storage = new System.Collections.Generic.List<SavedItem>(); // 旧セーブでは空
             public int[] quest; // 旧セーブでは null
             public int drownedClearCount; // Round 25 追加。旧セーブに無ければ 0
+            public int[] bestTimes; // Round 40 追加。旧セーブでは null
+            public int[] achCounters; public string[] achUnlocked; public string achTitle; // Round 38 追加
             public int[] codexKills, codexStars; // Round 32 追加。旧セーブでは null
         }
 
@@ -97,6 +99,8 @@ namespace KazGame.Save
             KazGame.Quests.QuestBoard.Restore(d.quest);
             KazGame.Codex.CodexData.Restore(d.codexKills, d.codexStars);
             LootPouch.Coins = Mathf.Max(0, d.coins);
+            KazGame.Records.ClearTimes.Restore(d.bestTimes);
+            KazGame.Achievements.AchievementData.Restore(d.achCounters, d.achUnlocked, d.achTitle, LootPouch.Coins);
             for (int i = 0; i < 3; i++) LootPouch.Potions[i] = d.potions != null && i < d.potions.Length ? Mathf.Max(0, d.potions[i]) : 0;
             FloorRunManager.RestoreClearCount(d.clearCount);
             FloorRunManager.RestoreDrownedClearCount(d.drownedClearCount);
@@ -155,6 +159,10 @@ namespace KazGame.Save
             d.lavaClearCount = KazGame.Dungeon.FrozenTheme.LavaClears;
             for (int n = 0; n < 3; n++) d.potions[n] = LootPouch.Potions[n];
             d.quest = KazGame.Quests.QuestBoard.Snapshot();
+            d.bestTimes = KazGame.Records.ClearTimes.Snapshot();
+            d.achCounters = KazGame.Achievements.AchievementData.SnapshotCounters();
+            d.achUnlocked = KazGame.Achievements.AchievementData.SnapshotUnlocked();
+            d.achTitle = KazGame.Achievements.AchievementData.SnapshotTitle();
             d.codexKills = KazGame.Codex.CodexData.SnapshotKills();
             d.codexStars = KazGame.Codex.CodexData.SnapshotStars();
             string json = JsonUtility.ToJson(d);

@@ -130,6 +130,7 @@ namespace KazGame.GameLoop
             ShowSlimes(); // 生成処理がスライムを配置できるよう、先に戻す
             int seed = Random.Range(1, int.MaxValue);
             DungeonBootstrap.Regenerate(seed);
+            KazGame.Records.ClearTimes.Begin();
             Toast("ダンジョン 地下1階");
         }
 

@@ -81,6 +81,7 @@ namespace KazGame.Food
         void OnDied()
         {
             // IsDungeonActiveは見ない(他のDied購読者が先にダンジョンを閉じる可能性がある)
+            if (KazGame.Rush.BossRush.Active) { EndRun(); return; }
             if (!runActive) return;
 
             PlayerInventory inventory = PlayerInventory.Instance;

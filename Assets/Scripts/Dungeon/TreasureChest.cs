@@ -71,16 +71,6 @@ namespace KazGame.Dungeon
             MakePart("Lid", _lidPivot, cube, wood, new Vector3(0f, 0.125f, 0.4f), new Vector3(1.2f, 0.25f, 0.8f));
             MakePart("Lock", _lidPivot, cube, gold, new Vector3(0f, 0.02f, 0.83f), new Vector3(0.2f, 0.26f, 0.06f));
 
-            // 中身: 金貨の山と宝石（閉じている間は蓋の中に隠れる）
-            for (int ix = -4; ix <= 4; ix++)
-                for (int iz = -2; iz <= 2; iz++)
-                {
-                    float h = 0.19f - 0.022f * Mathf.Abs(ix) - 0.025f * Mathf.Abs(iz) + ((ix * 7 + iz * 3) & 3) * 0.012f;
-                    h = Mathf.Max(0.04f, h);
-                    MakePart("Fill", transform, cube, ((ix + 2 * iz) % 7 == 3) ? wood : gold,
-                        new Vector3(ix * 0.12f, 0.5f + h * 0.5f, iz * 0.13f), new Vector3(0.11f, h, 0.12f));
-                }
-
             // すり抜け防止の当たり判定は親に1つだけ
             BoxCollider bc = gameObject.AddComponent<BoxCollider>();
             bc.center = new Vector3(0f, 0.375f, 0f);
@@ -119,6 +109,7 @@ namespace KazGame.Dungeon
             if (mimic != null && mimic.TryReveal()) return;
             IsOpened = true;
             StartCoroutine(OpenRoutine());
+            KazGame.Achievements.AchievementData.AddChest();
         }
 
         IEnumerator OpenRoutine()

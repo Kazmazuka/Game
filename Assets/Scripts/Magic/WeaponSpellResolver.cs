@@ -112,7 +112,7 @@ namespace KazGame.Magic
                 return false;
             }
 
-            swingDamage = MeleeDamage * damageMultiplier * KazGame.Items.Weight.HeavyPower;
+            swingDamage = MeleeDamage * damageMultiplier * KazGame.Items.Weight.HeavyPower * KazGame.Blessing.BlessingBuffs.AttackMultiplier;
             WeaponClass weaponClass = CurrentClass;
             swingReach = weaponClass.Reach + reachBonus;
             swingHalfAngle = halfAngleOverride > 0f ? halfAngleOverride : weaponClass.HalfAngle;
