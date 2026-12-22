@@ -38,6 +38,8 @@ namespace KazGame.Core
     ///   damage_nearest                         valueダメージを最寄りの敵へ（既定9999）
     ///   regenerate_dungeon                     value=seed（0=ランダム）
     ///   set_timescale                          value=倍率（0.05～4）
+    ///   save_info                              セーブ本体/bakの長さ・items数・coins・clearCount（読み取り専用）
+    ///   restore_backup                         現本体を退避してbakを本体へコピー（直後に停止すること）
     /// </summary>
     public sealed class DebugActions : MonoBehaviour
     {
@@ -156,6 +158,8 @@ namespace KazGame.Core
                 case "set_timescale":
                     Time.timeScale = Mathf.Clamp(value, 0.05f, 4f);
                     return "ok: timeScale=" + Time.timeScale.ToString("0.00");
+                case "save_info": return SaveInfo();
+                case "restore_backup": return RestoreBackup();
                 default:
                     return "error: unknown debug action: " + name;
             }
@@ -383,6 +387,54 @@ namespace KazGame.Core
                 player.transform.forward, player.gameObject));
             return "ok: dealt " + amount.ToString("0") + " to " + bestName
                 + " dist=" + Mathf.Sqrt(bestSq).ToString("0.0");
+        }
+
+        // ---------- セーブ復旧 ----------
+
+        [System.Serializable]
+        private class SavePeekItem { public string id; }
+
+        [System.Serializable]
+        private class SavePeek
+        {
+            public int version, coins, clearCount;
+            public List<SavePeekItem> items;
+        }
+
+        private static string DescribeSave(string key)
+        {
+            string json = PlayerPrefs.GetString(key, "");
+            if (json.Length == 0) return key + ": empty";
+            try
+            {
+                var d = JsonUtility.FromJson<SavePeek>(json);
+                if (d == null) return key + ": len=" + json.Length + " parse=null";
+                return key + ": len=" + json.Length + " version=" + d.version
+                    + " items=" + (d.items != null ? d.items.Count : -1)
+                    + " coins=" + d.coins + " clearCount=" + d.clearCount;
+            }
+            catch (System.Exception e)
+            {
+                return key + ": len=" + json.Length + " parse error: " + e.Message;
+            }
+        }
+
+        private string SaveInfo()
+        {
+            return "ok: " + DescribeSave("KazGame.Save") + " | " + DescribeSave("KazGame.Save.bak")
+                + " | " + DescribeSave("KazGame.Save.before_restore");
+        }
+
+        private string RestoreBackup()
+        {
+            string bak = PlayerPrefs.GetString("KazGame.Save.bak", "");
+            if (bak.Length == 0) return "error: backup empty";
+            string current = PlayerPrefs.GetString("KazGame.Save", "");
+            if (current.Length > 0) PlayerPrefs.SetString("KazGame.Save.before_restore", current);
+            PlayerPrefs.SetString("KazGame.Save", bak);
+            PlayerPrefs.Save();
+            // 注意: キャンプで再生を続けると自動セーブが現状態で上書きする。呼び出し側は直後に停止すること。
+            return "ok: restored backup len=" + bak.Length + " (stop play immediately, autosave will overwrite)";
         }
 
         // ---------- 状態ダンプ ----------
