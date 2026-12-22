@@ -7,7 +7,7 @@ namespace KazGame.UI
 {
     /// <summary>
     /// ホットバー。本人作枠（112x112）: 大枠金=装備中武器、小枠上左=予備武器、小枠右=ポーション。
-    /// 予備武器は所持武器のうち装備中でない最初のもの。マウスホイール / Fキーで装備と入れ替える。
+    /// 予備武器は所持武器のうち装備中でない最初のもの。Tabキー（メイン）/ マウスホイール / Fキーで装備と入れ替える。左下配置。
     /// ポーションは合計数＋1/2/3内訳を表示（使用は従来どおり1/2/3キー、LootPouch担当）。
     /// </summary>
     public class Hotbar : MonoBehaviour
@@ -76,7 +76,7 @@ namespace KazGame.UI
                 swap = true;
             }
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.fKey.wasPressedThisFrame)
+            if (keyboard != null && (keyboard.tabKey.wasPressedThisFrame || keyboard.fKey.wasPressedThisFrame))
             {
                 swap = true;
             }
@@ -102,10 +102,10 @@ namespace KazGame.UI
                 return;
             }
 
-            int scale = Mathf.Max(1, Mathf.RoundToInt(Screen.height / 720f));
+            float scale = Mathf.Max(1.5f, Screen.height / 720f * 1.5f); // 従来の1.5倍
             float size = 112f * scale;
-            float ox = Screen.width - size - 8f * scale;
-            float oy = Screen.height - size - 34f * scale; // 右下のコイン表示と被らないよう上へ
+            float ox = 8f * scale; // 左下
+            float oy = Screen.height - size - 14f * scale; // 下の内訳テキスト分を空ける
 
             PixelGui.Tex(new Rect(ox, oy, size, size), frame, Color.white);
 
@@ -121,7 +121,7 @@ namespace KazGame.UI
                 p.x + (p.width - 10f * bottleScale) * 0.5f,
                 p.y + 3f * scale, bottleScale, bottleColor);
             string totalText = "x" + total;
-            int textScale = Mathf.Max(1, scale);
+            int textScale = Mathf.Max(1, Mathf.RoundToInt(scale));
             PixelGui.Text(totalText,
                 p.x + p.width - PixelGui.TextWidth(totalText, textScale) - 2f * scale,
                 p.y + p.height - 7f * textScale, textScale, Color.white, true);
@@ -131,12 +131,12 @@ namespace KazGame.UI
                 oy + size + 2f, 1, new Color(0.85f, 0.85f, 0.9f), true);
         }
 
-        private static Rect SlotRect(float ox, float oy, Rect slot, int scale)
+        private static Rect SlotRect(float ox, float oy, Rect slot, float scale)
         {
             return new Rect(ox + slot.x * scale, oy + slot.y * scale, slot.width * scale, slot.height * scale);
         }
 
-        private static void DrawWeapon(ItemData weapon, float ox, float oy, Rect slot, int scale, int iconScale)
+        private static void DrawWeapon(ItemData weapon, float ox, float oy, Rect slot, float scale, int iconScale)
         {
             if (weapon == null)
             {

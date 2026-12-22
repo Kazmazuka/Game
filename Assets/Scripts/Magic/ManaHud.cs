@@ -3,7 +3,7 @@ using UnityEngine;
 namespace KazGame.Magic
 {
     /// <summary>
-    /// 画面左下のMPバー（ドット調、OnGUI）。バーの右にONの魔法アイコンと合計消費を表示する。
+    /// 画面左上のMPバー（HPバーの下）（ドット調、OnGUI）。バーの右にONの魔法アイコンと合計消費を表示する。
     /// MP不足で発動に失敗したときは赤く点滅する。
     /// </summary>
     public sealed class ManaHud : MonoBehaviour
@@ -58,7 +58,7 @@ namespace KazGame.Magic
             float outerW = innerW + 2f * u;
             float outerH = innerH + 2f * u;
             float x = margin;
-            float y = Screen.height - margin - outerH;
+            float y = 40f * u; // 左上、HPバー（y=22u・高さ8u）の下にラベル分を空けて配置
 
             float ratio = Mathf.Clamp01(mana.Current / mana.Max);
             bool flashing = mana.InsufficientFlash > 0f;

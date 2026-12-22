@@ -230,8 +230,7 @@ namespace KazGame.GameLoop
             if (style == null) style = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
             float k = Mathf.Max(0.75f, Screen.height / 1080f);
 
-            style.alignment = TextAnchor.UpperLeft;
-            Draw(new Rect(14f, 16f + 32f * k, 520f * k, 64f * k), Objective(), 19f * k);
+            // 目的地表示は本人の指示で非表示（Objective()自体は残す）
 
             style.alignment = TextAnchor.MiddleCenter;
             if (aimed != null)

@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 namespace KazGame.UI
 {
     /// <summary>
-    /// E／Tab で開閉するインベントリ（OnGUI描画）。所持品をアイコン＋名前＋★で一覧し、
+    /// E で開閉するインベントリ（Tabは武器切り替え）（OnGUI描画）。所持品をアイコン＋名前＋★で一覧し、
     /// クリック/Enterで武器を装備中にする。入力は Input System のみ（マウスの当たり判定も自前計算）。
     ///
     /// カーソル: 開いている間は既存の CursorLockController を一時的に無効化してカーソルを解放する
@@ -184,9 +184,9 @@ namespace KazGame.UI
 
             if (!IsOpen)
             {
-                // E（メイン）またはTabで開く。鍛冶UI等でカーソル解放中は開かない
+                // Eで開く（Tabは武器切り替え）。鍛冶UI等でカーソル解放中は開かない
                 if (keyboard != null && Cursor.lockState == CursorLockMode.Locked
-                    && (keyboard.eKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame))
+                    && keyboard.eKey.wasPressedThisFrame)
                 {
                     Open();
                 }
@@ -195,7 +195,7 @@ namespace KazGame.UI
 
             if (keyboard != null)
             {
-                if (keyboard.eKey.wasPressedThisFrame || keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                if (keyboard.eKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
                 {
                     Close();
                     return;
@@ -647,8 +647,8 @@ namespace KazGame.UI
             }
 
             string hint = ItemSettings.T(
-                "Tab/Esc: 閉じる   上下キー: 選択   Enter/クリック: 装備   ホイール: スクロール",
-                "Tab/Esc: Close   Up/Down: Select   Enter/Click: Equip   Wheel: Scroll");
+                "E/Esc: 閉じる   上下キー: 選択   Enter/クリック: 装備   ホイール: スクロール",
+                "E/Esc: Close   Up/Down: Select   Enter/Click: Equip   Wheel: Scroll");
             ItemGui.Text(new Rect(f.x, f.y + fs * 1.6f, f.width, fs * 1.4f), hint, Mathf.RoundToInt(fs * 0.85f), new Color(0.65f, 0.65f, 0.75f), TextAnchor.UpperCenter);
         }
     }

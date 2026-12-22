@@ -359,8 +359,7 @@ namespace KazGame.Player
             float pad = 2f * u;                       // 枠の厚み
 
             float x = 10f * u;
-            float yBottom = Screen.height - UiBottomMargin * u;
-            float y = yBottom - barH - 12f * u;
+            float y = 22f * u; // 左上（階層表示の下、HPテキストはこの上、MPはこの下）
 
             float frac = Mathf.Clamp01(currentHp / maxHp);
             float trailFrac = Mathf.Clamp01(trailHp / maxHp);

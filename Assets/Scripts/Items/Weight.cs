@@ -53,7 +53,7 @@ namespace KazGame.Items
                 foreach (var k in new System.Collections.Generic.HashSet<string>(sel.AttachedSpells))
                     if (KazGame.Magic.SpellUses.Max(k) > 0) uses += "　" + k + " 残り" + KazGame.Magic.SpellUses.Left(sel, k);
             }
-            if (!InventoryUI.IsOpen) { if (Total > 10f) GUI.Box(new Rect(8 * u, 8 * u, 220 * u, 15 * u), s, st); return; }
+            if (!InventoryUI.IsOpen) { return; } // 重量/ステップ表示は本人の指示で非表示（所持品内は残す）
             var h = InventoryUI.Highlighted;
             GUI.Box(new Rect(8 * u, Screen.height - 48 * u, 320 * u, 44 * u),
                 s + "\nポーション 通常x" + LootPouch.Potions[0] + " 大x" + LootPouch.Potions[1] + " 全回復x" + LootPouch.Potions[2]
